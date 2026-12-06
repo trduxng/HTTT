@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Local SQLite databases & generated storage (recreated by seed_data.py)
+database/*.db
+database/*.db-wal
+database/*.db-shm
+storage/
+.secret_keys
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
