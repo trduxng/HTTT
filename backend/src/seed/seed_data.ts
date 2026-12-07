@@ -5,13 +5,15 @@
 import { dbPath } from "../core/config.js";
 import { type Db, initDb } from "../core/db.js";
 import { seedDanhMuc } from "./danh_muc.js";
+import { seedPhieuMau } from "./phieu_mau.js";
 import { seedTaiKhoan } from "./tai_khoan.js";
 
-export type TuyChonSeed = { vong?: number; hocVien?: boolean };
+export type TuyChonSeed = { vong?: number; hocVien?: boolean; phieuMau?: boolean };
 
 export async function seedAll(db: Db, opts: TuyChonSeed = {}): Promise<void> {
   db.transaction(() => seedDanhMuc(db))();
   await seedTaiKhoan(db, opts);
+  if (opts.phieuMau !== false) db.transaction(() => seedPhieuMau(db))();
 }
 
 export function demBang(db: Db): number {

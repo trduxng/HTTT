@@ -130,7 +130,7 @@ export function useScope() {
   const { me } = useAuth();
   return {
     maDVPhamVi: me?.maDVPhamVi ?? null,
-    nhan: me?.maVT === "VT01" ? "Của tôi" : me?.maDVPhamVi ? `Phạm vi: ${me.maDVPhamVi}` : "Toàn tiểu đoàn",
+    nhan: me?.maVT === "VT01" ? "Của tôi" : me?.maVT === "VT02" ? "" : me?.maDVPhamVi ? `Phạm vi: ${me.maDVPhamVi}` : "Toàn tiểu đoàn",
     toanTieuDoan: !me?.maDVPhamVi && me?.maVT !== "VT01",
   };
 }

@@ -60,7 +60,8 @@ function MenuNguoiDung() {
           <span className="block text-sm font-medium text-slate-900">{me.hoTen}</span>
           <span className="block text-xs text-slate-600">
             {me.tenVT}
-            {hoSo} · {scope.nhan}
+            {hoSo}
+            {scope.nhan && ` · ${scope.nhan}`}
           </span>
         </span>
         <span aria-hidden className="text-slate-500">▾</span>

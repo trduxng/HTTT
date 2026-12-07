@@ -204,16 +204,16 @@ describe("Phân quyền và phạm vi", () => {
 
   it("học viên gọi /api/ket-qua chỉ thấy dòng của mình", async () => {
     const { agent } = await dangNhap("HV0001", MAT_KHAU_MAU.hocVien);
-    const r = await agent.get("/api/ket-qua");
+    const r = await agent.get("/api/ket-qua?soKH=KH2601");
     expect(r.status).toBe(200);
     expect(r.body.map((x: { maHV: string }) => x.maHV)).toEqual(["HV0001"]);
   });
 
   it("chỉ huy c3 chỉ thấy học viên c3 (gồm các lớp con); chỉ huy tiểu đoàn thấy tất cả", async () => {
-    const c3 = (await (await dangNhap("chihuy_c3", MAT_KHAU_MAU.chiHuy)).agent.get("/api/ket-qua")).body as Array<{ maDV: string }>;
+    const c3 = (await (await dangNhap("chihuy_c3", MAT_KHAU_MAU.chiHuy)).agent.get("/api/ket-qua?soKH=KH2601")).body as Array<{ maDV: string }>;
     expect(c3.length).toBeGreaterThan(0);
     expect(c3.every((x) => x.maDV.startsWith("c3-"))).toBe(true);
-    const d1 = (await (await dangNhap("chihuy_d1", MAT_KHAU_MAU.chiHuy)).agent.get("/api/ket-qua")).body as unknown[];
+    const d1 = (await (await dangNhap("chihuy_d1", MAT_KHAU_MAU.chiHuy)).agent.get("/api/ket-qua?soKH=KH2601")).body as unknown[];
     expect(d1.length).toBe(4);
   });
 
