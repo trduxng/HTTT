@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "goi-danh-muc",
+  "title": "Gói danh mục (máy chủ → bàn chấm)",
+  "description": "Mục 6.4 kế hoạch. Dũng giữ, Lương duyệt. Không ai sửa một mình.",
+  "type": "object",
+  "required": ["phienBan", "soKH", "maBan", "maBai", "giamKhao", "dongTac", "loi", "hocVien", "taoLuc", "maBam"],
+  "properties": {
+    "phienBan": { "type": "string" },
+    "soKH": { "type": "string" },
+    "maBan": { "type": "string" },
+    "maBai": { "type": "string" },
+    "giamKhao": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["maCB", "hoTen", "matKhauBam", "muoi", "laToTruong"],
+        "properties": {
+          "maCB": { "type": "string" },
+          "hoTen": { "type": "string" },
+          "matKhauBam": { "type": "string", "description": "pbkdf2_sha256$200000$<base64>" },
+          "muoi": { "type": "string", "description": "16 byte hex" },
+          "laToTruong": { "type": "boolean" }
+        }
+      }
+    },
+    "dongTac": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["maDT", "tenDT", "khauLenh", "diemToiDa", "thuTu"],
+        "properties": {
+          "maDT": { "type": "string" },
+          "tenDT": { "type": "string" },
+          "khauLenh": { "type": "string" },
+          "diemToiDa": { "type": "number" },
+          "thuTu": { "type": "integer", "minimum": 1, "maximum": 7 }
+        }
+      }
+    },
+    "loi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["maLoi", "maDT", "tenLoi"],
+        "properties": { "maLoi": { "type": "string" }, "maDT": { "type": "string" }, "tenLoi": { "type": "string" } }
+      }
+    },
+    "hocVien": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["maHV", "hoTenChe", "maDV"],
+        "properties": {
+          "maHV": { "type": "string" },
+          "hoTenChe": { "type": "string" },
+          "maDV": { "type": "string" },
+          "anhThe": { "type": "string" }
+        }
+      }
+    },
+    "taoLuc": { "type": "string" },
+    "maBam": { "type": "string", "description": "SHA-256 của gói (trừ trường maBam)" }
+  }
+}

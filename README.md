@@ -1,23 +1,29 @@
-# HTTT Quản lý công tác kiểm tra, đánh giá điều lệnh đội ngũ học viên — Cấp Tiểu đoàn (Nhóm 24 - Báo cáo v8)
+# HTTT Quản lý kiểm tra điều lệnh đội ngũ cấp Tiểu đoàn (Nhóm 24)
 
-Hệ thống vận hành **100% OFFLINE** trên mạng nội bộ Tiểu đoàn bằng **Python (FastAPI) + SQLite 3 (WAL mode)**, quy mô 1 Tiểu đoàn (~450 học viên, 3 Đại đội `c1`, `c2`, `c3`), 4 bàn chấm tại sân tập (`BANCHAM`).
+Một ứng dụng, hai chế độ, chạy 100% ngoại tuyến trên mạng nội bộ:
 
-> **Trạng thái AI:** Hai mô đun AI (Thị giác máy tính ≥ 92%, < 500 ms; Nhận dạng khẩu lệnh ≥ 90%) đang ở trạng thái **Đang xây dựng**, kiến trúc đã tách lớp để sẵn sàng tích hợp mà không đổi cấu trúc CSDL lõi 41 bảng.
+- **Máy chủ tiểu đoàn** (`start_all.bat`): lưu trữ, tính điểm, tra cứu, sao lưu. Node.js + Express + SQLite (WAL), giao diện React.
+- **Bàn chấm** (`start_ban_cham.bat`): PWA chấm điểm ngoại tuyến trên máy tính bảng (đang xây dựng).
 
-## Khởi tạo & Chạy thử cục bộ
+Dữ liệu mẫu giả lập: 1 tiểu đoàn, 6 đại đội `c1`–`c6`, 450 học viên, 4 bàn chấm `BAN01`–`BAN04`, đợt `KH2601`.
 
-```powershell
-# 1. Tạo CSDL trung tâm (41 bảng) + CSDL bàn chấm offline và nạp dữ liệu mẫu (450 học viên)
-python database/seed_data.py
+## Chạy nhanh (Windows)
 
-# 2. Chạy máy chủ FastAPI (http://127.0.0.1:8000)
-uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
+Cài Node.js 20 trở lên, rồi bấm đúp `start_all.bat`. Lần đầu tệp này tự cài thư viện, đóng gói giao diện, tạo CSDL mẫu và mở http://localhost:3000.
+
+## Chạy khi phát triển
+
+```bash
+cd backend && npm ci && npm run seed && npm run dev      # API ở http://localhost:3000
+cd frontend && npm ci && npm run dev                      # giao diện ở http://localhost:5173 (chuyển /api sang 3000)
 ```
 
-Hoặc chạy 1-click qua `start_all.bat`.
+Kiểm tra: `npm run lint`, `npm test` trong `backend/` và `frontend/`, thêm `npm run build` trong `frontend/`.
 
-## Phân chia nhánh Git (3 thành viên)
-- `main`: Khung chuẩn, Rules, `docs/CONTEXT.md`, `database/schema_central.sql` (41 bảng + 7 Trigger), `database/schema_desk_offline.sql`, `database/seed_data.py`, `backend/core/`, `backend/main.py`.
-- `feat/tv1-core-security` (**Đào Việt Toàn**): `m01_auth`, `m02_catalog`, `m08_admin`, `frontend/pages/tv1_auth_admin/`.
-- `feat/tv2-plan-dss-isr` (**Dương Công Lương**): `m03_plan`, `m05_result_appeal`, `m07_dss_isr`, `frontend/pages/tv2_plan_dss_isr/`.
-- `feat/tv3-desk-offline-training` (**Trần Tuấn Dũng**): `m04_scoring`, `m06_training`, `sync_desk`, `desk_offline/`, `frontend/pages/tv3_desk_training/`.
+`npm run seed` **xoá và tạo lại** `backend/data/httt.db`. Khoá bí mật được tự sinh vào `backend/.env` ở lần chạy đầu (xem `backend/.env.example`). Không commit `.env` hay tệp `.db`.
+
+## Tài liệu
+
+- [`docs/KE_HOACH.md`](docs/KE_HOACH.md): kế hoạch giao diện, chia việc Lương – Dũng, thứ tự PR.
+- [`docs/CONTEXT.md`](docs/CONTEXT.md): công nghệ, CSDL, quy ước.
+- [`.agents/rules/project-rules.md`](.agents/rules/project-rules.md): quy tắc bắt buộc.

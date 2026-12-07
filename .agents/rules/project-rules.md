@@ -1,29 +1,27 @@
-# QUY TẮC BẮT BUỘC — DỰ ÁN HTTT ĐIỀU LỆNH CẤP TIỂU ĐOÀN (NHÓM 24)
+# Quy tắc bắt buộc: dự án HTTT Điều lệnh cấp Tiểu đoàn (Nhóm 24)
 
-## 1. Luật Offline-First & Dữ liệu giả lập (TUYỆT ĐỐI)
-- Hệ thống thi vấn đáp 100% OFFLINE bằng SQLite 3 (WAL mode).
-- CẤM dùng link CDN ngoài Internet (`Google Fonts`, `unpkg`, `jsdelivr`, `cdnjs`...), CẤM gọi API đám mây. Mọi JS/CSS phải để trong `frontend/static/`.
-- Chỉ sinh và dùng dữ liệu giả lập (1 Tiểu đoàn, 3 Đại đội `c1`–`c3`, ~450 học viên). Tuyệt đối không dùng dữ liệu quân sự thật.
+Nguồn chuẩn: `docs/CONTEXT.md` và `docs/KE_HOACH.md`.
 
-## 2. Nhất quán 100% với Báo cáo v8 (41 bảng, KHÔNG AI chấm thật)
-- Mọi tên bảng, tên cột trong SQL, API JSON và giao diện phải khớp **CHÍNH XÁC** với `docs/CONTEXT.md` (ví dụ: `HOCVIEN`, `PHIEUCHAM`, `KETQUA`, `BANCHAM`, `NHATKY_BAN`, `NHATKY_THAYDOI`, `MaDVPhamVi`, `TrangThaiDuyet`).
-- KHÔNG tạo bảng `PHIENBAN_MOHINH` hay `TRAMBIEN`; KHÔNG dùng các cột AI cũ (`NguonCham`, `DoTinCay`, `MaPB`, `DiemAI`, `DaXoaVideo`, `ThoiLuong`).
-- Bảng `MINHCHUNG` lưu **ảnh chụp phiếu chấm giấy có chữ ký** kèm `MaBamTep` (SHA-256), không xử lý video.
-- Hai mô đun AI (Thị giác máy tính ≥ 92%, < 500 ms; Nhận dạng khẩu lệnh ≥ 90%) đang ở trạng thái **Đang xây dựng**: chỉ để sẵn nút/hook giao diện ghi chú `"Đang xây dựng"`, KHÔNG cài OpenCV/MediaPipe/Whisper.
+## 1. Ngoại tuyến và dữ liệu giả lập
+- Chạy 100% ngoại tuyến trên mạng nội bộ. Cấm CDN (Google Fonts, unpkg, jsdelivr, cdnjs...), cấm gọi API đám mây. Mọi thư viện cài qua npm và đóng gói cục bộ.
+- Chỉ dùng dữ liệu giả lập: 1 tiểu đoàn, 6 đại đội `c1`–`c6`, 450 học viên. Không dùng dữ liệu quân sự thật.
 
-## 3. Phân quyền sở hữu file trên Git (Chống Conflict)
-- Chỉ được tạo/sửa file trong thư mục mô đun được giao cho nhánh hiện tại:
-  - **TV1 – Đào Việt Toàn (`feat/tv1-core-security`)**: `database/`, `backend/core/`, `backend/modules/m01_auth/`, `backend/modules/m02_catalog/`, `backend/modules/m08_admin/`, `frontend/pages/tv1_auth_admin/`.
-  - **TV2 – Dương Công Lương (`feat/tv2-plan-dss-isr`)**: `backend/modules/m03_plan/`, `backend/modules/m05_result_appeal/`, `backend/modules/m07_dss_isr/`, `frontend/pages/tv2_plan_dss_isr/`.
-  - **TV3 – Trần Tuấn Dũng (`feat/tv3-desk-offline-training`)**: `backend/modules/m04_scoring/`, `backend/modules/m06_training/`, `backend/modules/sync_desk/`, `desk_offline/`, `frontend/pages/tv3_desk_training/`.
-- CẤM TV2 và TV3 sửa `database/schema_central.sql`, `backend/core/`, hoặc thư mục của thành viên khác.
-- Mỗi mô đun khai báo `APIRouter` riêng; chỉ ghép vào `backend/main.py` ở bước merge.
+## 2. Khớp báo cáo v12
+- Tên bảng, tên cột khớp `database/schema_v12_sqlite.sql` và `docs/CONTEXT.md`. Giữ đúng 41 bảng.
+- Không sửa tay `schema_v12_sqlite.sql`; mọi thay đổi qua `database/migrations/NNN_*.sql`, người kia duyệt.
+- AI chấm điểm: hướng phát triển, chưa tích hợp. Không cài OpenCV, MediaPipe, Whisper.
 
-## 4. Quy tắc Bảo mật & Kiểm soát bắt buộc
-- Cấm `UPDATE`/`DELETE` trực tiếp lên `KETQUA` khi `TrangThaiDuyet = 'Đã duyệt'` hoặc `PHIEUCHAM`/`CT_PHIEUCHAM` khi `TrangThai = 'Đã xác nhận'` (bảo vệ bằng 7 Trigger SQLite). Mọi sửa điểm sau duyệt phải đi qua `PHIEUTRALOI` (`KetLuan = 'Điều chỉnh'`) và ghi `NHATKY_THAYDOI` kèm `MaBamChuoi`.
-- Mọi API đọc danh sách/kết quả phải lọc theo `MaDVPhamVi` (gồm các đơn vị con) hoặc `MaHV` (`ChiCuaMinh = 'C'`) từ `CurrentUser`.
-- `HOCVIEN.NgaySinhMaHoa` mã hóa AES-256-GCM; mật khẩu băm PBKDF2-SHA256 (200.000 vòng) kèm `Muoi`; thống kê dùng `MaGiaDanh` (HMAC-SHA256).
+## 3. Sở hữu thư mục (chống xung đột)
+- Lương: `backend/src/server_modules/`, `frontend/src/shared/`, `frontend/src/pages_server/` (trừ `danh-sach/`).
+- Dũng: `backend/src/desk_modules/`, `frontend/src/pages_desk/`, `frontend/src/pages_server/danh-sach/`, `frontend/public/`, `contracts/`.
+- Chung (PR riêng, người kia duyệt): `backend/src/core/`, `backend/src/app.ts`, `frontend/src/App.tsx`, `database/`, `backend/src/seed/`.
 
-## 5. Quy chuẩn Code & Kiểm thử
-- Backend dùng Python 3.10+, FastAPI, SQLite 3 (WAL mode), trả JSON thống nhất.
-- Mỗi mô đun xong phải có script test/`pytest` chạy được cục bộ và ghi nhật ký AI vào `docs/ai_log/log_<ten>.md`.
+## 4. Bảo mật và kiểm soát
+- Không sửa, xoá `KETQUA` đã duyệt; không sửa `PHIEUCHAM`, `CT_PHIEUCHAM` đã xác nhận (trigger). Sửa sau duyệt chỉ qua phúc tra, ghi `NHATKY_THAYDOI`.
+- Mọi API danh sách đi qua `applyScope` (lọc `MaDVPhamVi` gồm đơn vị con, hoặc `MaHV` khi `ChiCuaMinh = 'C'`).
+- Kiểm quyền ở máy chủ bằng `requireQuyen`; giao diện chỉ ẩn, không tự suy quyền.
+- Repo công khai: không commit `.env`, khoá, tệp `.db`.
+
+## 5. Code và kiểm thử
+- Mỗi PR có test vitest cho luồng chính và luồng bị chặn; `npm run lint`, `npm test`, `npm run build` phải xanh.
+- Ghi nhật ký AI vào `docs/ai_log/log_<ten>.md` (Phụ lục B).

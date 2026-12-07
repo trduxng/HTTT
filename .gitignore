@@ -1,21 +1,28 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-.venv/
-venv/
-env/
-.pytest_cache/
+# Phụ thuộc và bản build
+node_modules/
+dist/
+coverage/
 
-# Local SQLite databases & generated storage (recreated by seed_data.py)
-database/*.db
-database/*.db-wal
-database/*.db-shm
+# CSDL SQLite và dữ liệu sinh ra khi chạy (tạo lại bằng npm run seed)
+*.db
+*.db-wal
+*.db-shm
+backend/data/
+backend/storage/
 storage/
+minhchung/
+
+# Khoá bí mật (repo công khai: TUYỆT ĐỐI không commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
 .secret_keys
 
-# IDE & OS
+# IDE & hệ điều hành
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+*.log

@@ -1,77 +1,52 @@
-# NGỮ CẢNH HỆ THỐNG — CẤP TIỂU ĐOÀN (NHÓM 24 - BÁO CÁO V8)
+# Ngữ cảnh hệ thống: HTTT Điều lệnh đội ngũ cấp Tiểu đoàn (Nhóm 24, báo cáo v12)
 
-## 1. Tech Stack & Quy mô
-- **Quy mô:** 1 Tiểu đoàn (~450 học viên, 3 Đại đội: `c1`, `c2`, `c3`, chia thành các lớp), 4 bàn chấm tại sân tập (`BANCHAM`), 1 máy chủ nội bộ Tiểu đoàn (lưu trữ 1 TB).
-- **Stack:** Python 3.10+ (FastAPI + Uvicorn) + SQLite 3 (`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;`) cho cả máy chủ và bàn chấm offline + HTML/CSS/JS thuần (tài nguyên offline trong `frontend/static/`).
-- **Trạng thái AI:** Hai mô đun AI (Thị giác máy tính & Nhận dạng khẩu lệnh) ở trạng thái **Đang xây dựng** — chỉ thiết kế kiến trúc tách lớp đầu vào và nút/hook giao diện ghi chú `"Đang xây dựng"`.
+Tệp này là nguồn chuẩn cho tên bảng, tên cột và quyết định kỹ thuật. Kế hoạch đầy đủ: [`docs/KE_HOACH.md`](KE_HOACH.md).
 
-## 2. Danh sách 41 bảng CSDL Trung tâm (Khớp 100% Báo cáo v8)
+## 1. Công nghệ và quy mô
 
-> **Lưu ý dấu vết giao dịch (Bảng 33):** Cả 16 bảng giao dịch từ bảng 10 (`KEHOACH`) đến bảng 25 (`CT_PHIEUNHANXET`) đều có 4 cột `NguoiTao`, `ThoiDiemTao`, `NguoiSua`, `ThoiDiemSua` (giá trị mặc định `NULL`, không bắt buộc khi insert nhanh nhưng luôn sẵn sàng ghi vết).
+- Quy mô: 1 tiểu đoàn `d1`, 6 đại đội `c1`–`c6` (mỗi đại đội 3 lớp `cX-1..3`), 450 học viên, 4 bàn chấm `BAN01`–`BAN04` trên 2 bãi, 7 động tác thang 0–10.
+- Máy chủ: Node.js 20+, Express 5, better-sqlite3, TypeScript chạy bằng `tsx`, test bằng vitest + supertest. SQLite 3 `journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`.
+- Giao diện: React 19 + Vite + Tailwind 4 + Chart.js, đóng gói cục bộ, **không CDN**.
+- Bàn chấm: PWA (Service Worker + IndexedDB qua Dexie), phần của Dũng.
+- Hai chế độ một ứng dụng: Máy chủ (`start_all.bat`, cổng 3000) và Bàn chấm (`start_ban_cham.bat`, đường dẫn `/ban-cham`).
+- Cờ `HTTT_PHAM_VI`: `thu-nghiem` (mặc định, ẩn phúc tra, luyện tập, báo cáo, DSS) hoặc `day-du`.
 
-### A. 25 bảng nghiệp vụ
-1. `DM_NGANH(MaNganh, TenNganh, MaLinhVuc)`
-2. `DM_CAPBAC(MaCapBac, TenCapBac, NhomCapBac)`
-3. `DONVI(MaDV, TenDV, CapDV, MaDVCapTren)` — `CapDV ∈ {'Tiểu đoàn', 'Đại đội', 'Lớp'}`
-4. `HOCVIEN(MaHV, HoDem, Ten, NgaySinhMaHoa, MaGiaDanh, GioiTinh, MaCapBac, MaNganh, MaDV, KhoaHoc)`
-5. `CANBO(MaCB, HoDem, Ten, MaCapBac, ChucVu, MaDV)`
-6. `BAIKIEMTRA(MaBai, TenBai, DiaDiem, SoBanChuKhao)`
-7. `DONGTAC(MaDT, TenDT, KhauLenh, YeuCauKyThuat, DiemToiDa, ThuTu)` — `1 ≤ ThuTu ≤ 7`
-8. `LOIDONGTAC(MaLoi, MaDT, TenLoi, MoTa)`
-9. `XEPLOAI(MaXL, TenXL, DiemTu, DiemDen)` — `Giỏi`, `Khá`, `Đạt`, `Không đạt`
-10. `KEHOACH(SoKH, NgayLap, NamHoc, DotKT, TuNgay, DenNgay, HanPhucTra, MaCBLap, NguoiTao, ThoiDiemTao, NguoiSua, ThoiDiemSua)`
-11. `LICHKIEMTRA(SoKH, MaDV, NgayKT, Buoi, MaBai, NguoiTao, ThoiDiemTao, NguoiSua, ThoiDiemSua)`
-12. `DSDUKIEMTRA(SoDS, SoKH, MaDV, NgayLap, QuanSo, NguoiLap, NguoiTao, ThoiDiemTao, NguoiSua, ThoiDiemSua)`
-13. `CT_DSDUKIEMTRA(SoDS, MaHV, TrangThai, LyDoVang, NguoiTao, ThoiDiemTao, NguoiSua, ThoiDiemSua)`
-14. `PHIEUCHAM(SoPhieu, SoKH, MaHV, LanKT, MaCB, MaBai, NgayCham, TrangThai, MaCBXacNhan, MaBan, DaDongBo, ThoiDiemXacNhan, MaKiemTra, NguoiTao, ThoiDiemTao, NguoiSua, ThoiDiemSua)`
-15. `CT_PHIEUCHAM(SoPhieu, MaDT, Diem, MaLoi, NguoiTao, ThoiDiemTao, NguoiSua, ThoiDiemSua)`
-16. `MINHCHUNG(MaMC, SoPhieu, DuongDan, ThoiDiemGhi, MaBamTep, MaKhoa, HanLuuTru, NguoiTao, ThoiDiemTao, NguoiSua, ThoiDiemSua)` *(ảnh chụp phiếu chấm giấy có chữ ký)*
-17. `KETQUA(SoKH, MaHV, DiemTB, MaXL, PhaiKTLai, NgayDuyet, TrangThaiDuyet, MaCBDuyet, MaKiemTra, NguoiTao, ThoiDiemTao, NguoiSua, ThoiDiemSua)`
-18. `DONPHUCTRA(SoDon, SoKH, MaHV, NgayNop, XacNhanDonVi, TrangThai, LyDoKhongXet, NguoiTao, ThoiDiemTao, NguoiSua, ThoiDiemSua)`
-19. `CT_DONPHUCTRA(SoDon, MaDT, LyDoDeNghi, NguoiTao, ThoiDiemTao, NguoiSua, ThoiDiemSua)`
-20. `PHIEUTRALOI(SoPTL, SoDon, NgayLap, MaCBPhucTra, KetLuan, NguoiTao, ThoiDiemTao, NguoiSua, ThoiDiemSua)`
-21. `CT_PHIEUTRALOI(SoPTL, MaDT, DiemCu, DiemMoi, NguoiTao, ThoiDiemTao, NguoiSua, ThoiDiemSua)`
-22. `PHIEUDANGKY(SoPDK, MaDV, NgayLap, NgayTap, Buoi, MaBai, MaCBHuongDan, NguoiTao, ThoiDiemTao, NguoiSua, ThoiDiemSua)`
-23. `CT_PHIEUDANGKY(SoPDK, MaHV, GhiChu, NguoiTao, ThoiDiemTao, NguoiSua, ThoiDiemSua)`
-24. `PHIEUNHANXET(SoPNX, SoPDK, MaHV, MaCB, NgayLap, KetQuaSauBuoi, NguoiTao, ThoiDiemTao, NguoiSua, ThoiDiemSua)`
-25. `CT_PHIEUNHANXET(SoPNX, MaLoi, MucDo, HuongKhacPhuc, MoTaThem, NguoiTao, ThoiDiemTao, NguoiSua, ThoiDiemSua)`
+## 2. CSDL
 
-### B. 8 bảng kiểm soát
-26. `NGUOIDUNG(MaND, TenDangNhap, MatKhauBam, Muoi, MaCB, MaHV, TrangThai, SoLanSai, KhoaDen)`
-27. `VAITRO(MaVT, TenVT)`
-28. `QUYEN(MaQuyen, DoiTuong, ThaoTac)`
-29. `VAITRO_QUYEN(MaVT, MaQuyen, ChiCuaMinh)`
-30. `NGUOIDUNG_VAITRO(MaND, MaVT, MaDVPhamVi, TuNgay, DenNgay)`
-31. `NHATKY_TRUYCAP(MaNK, MaND, ThoiDiem, MayTram, HanhDong, KetQua)`
-32. `NHATKY_THAYDOI(MaTD, TenBang, KhoaBanGhi, TenTruong, GiaTriCu, GiaTriMoi, MaND, ThoiDiem, CanCu, MaBamChuoi)`
-33. `BANCHAM(MaBan, MaBai, TrangThai, LanDongBoCuoi)`
+- `database/schema_v12_sqlite.sql`: 41 bảng (25 nghiệp vụ + 8 kiểm soát + 8 ISR/DSS), 4 chỉ mục, 7 trigger. **Không sửa tay.**
+- `database/migrations/NNN_*.sql`: chạy theo thứ tự sau schema v12, phiên bản lưu ở `PRAGMA user_version` (không thêm bảng theo dõi để giữ đúng 41 bảng).
+  - `013_khoa_phieu_cham.sql` (Dũng, PR-01): sửa trigger khoá phiếu chấm, `UNIQUE(SoKH, MaHV, LanKT)`, chặn điểm vượt `DiemToiDa`, thêm *Ngoại tuyến* cho `BANCHAM`.
+  - `014_hoso_nguoidung.sql` (Lương, PR-00): cột `NGUOIDUNG_VAITRO.HoSo`, `NGUOIDUNG.DoiMatKhauLuc`.
+- Dữ liệu mẫu: `backend/src/seed/` (chạy `npm run seed` trong `backend/`). Đặt trong `backend/` để dùng chung `node_modules` và `core/`.
+- Cán bộ Phòng Đào tạo và Khoa QSC không có đơn vị riêng trong `DONVI` (CHECK `CapDV` chỉ có Tiểu đoàn, Đại đội, Lớp), nên seed gắn `CANBO.MaDV = 'd1'`.
 
-### C. 8 bảng ISR & Hỗ trợ ra quyết định
-34. `PHANTICH_TONGHOP(MaPT, Ky, MaDV, MaDT, SoLuot, TyLeDat, SoLoi, ThoiDiemTinh)`
-35. `NHATKY_BAN(MaBan, ThoiDiem, TrangThai, SoLuotChoDongBo)`
-36. `DOICHUNG(MaDC, SoPhieu, MaCBDoiChung, LyDoChon, NgayDoiChung)`
-37. `CT_DOICHUNG(MaDC, MaDT, DiemLan1, DiemGK)`
-38. `CHITIEU_HUANLUYEN(SoKH, MaDV, TyLeDatKH, TyLeKhaGioiKH)`
-39. `KEHOACH_LUYENTAP(MaKHLT, MaDV, Thang, SoBuoiKH, SoLuotKH)`
-40. `QUYTAC_CANHBAO(MaQT, TenQT, ChiSo, Nguong, MucDo, NguoiNhan)`
-41. `CANHBAO(MaCanhBao, MaQT, DoiTuong, GiaTri, ThoiDiem, TrangThai, MaCBXuLy, QuyetDinh)`
+## 3. Bảo mật
 
-*(Bàn chấm offline `database/schema_desk_offline.sql` có bản sao danh mục, các bảng chấm điểm `PHIEUCHAM`, `CT_PHIEUCHAM`, `MINHCHUNG` và bảng cục bộ `HANGDOI_DONGBO(MaHD, TenBang, KhoaBanGhi, MaBam, TrangThai, SoLanThu, ThoiDiemTao, ThoiDiemDongBo, GhiChuLoi)`).*
+- Mật khẩu: PBKDF2-HMAC-SHA256, 200.000 vòng, muối 16 byte (`Muoi`, hex), khoá 32 byte. `MatKhauBam = pbkdf2_sha256$200000$<base64>`.
+- `HOCVIEN.NgaySinhMaHoa`: AES-256-GCM, Base64(nonce 12 ‖ bản mã ‖ tag 16). `MaGiaDanh`: HMAC-SHA256(MaHV) 16 ký tự hoa.
+- `MaKiemTra` của `PHIEUCHAM`, `KETQUA`: SHA-256 có muối toàn vẹn (`backend/src/core/crypto.ts`).
+- `NHATKY_THAYDOI.MaBamChuoi`: băm nối chuỗi với dòng trước (`core/audit.ts`).
+- Khoá nằm trong `backend/.env` (tự sinh ở lần chạy đầu, **không commit**). Repo công khai: không commit `.env`, khoá, tệp `.db`.
 
-## 3. Hợp đồng giao tiếp dùng chung (`backend/core/` - TV1 cung cấp)
-- `get_db()` (`backend/core/db.py`): mở kết nối SQLite WAL (`row_factory = sqlite3.Row`, `foreign_keys = ON`, `busy_timeout = 5000`).
-- `get_current_user()` (`backend/core/auth_dep.py`): trả về `CurrentUser(MaND, TenDangNhap, MaVT, TenVT, MaCB, MaHV, MaDVPhamVi, ChiCuaMinh, permissions)`.
-- `require_permission(doi_tuong, thao_tac)` & `get_scope_unit_ids(db, user)` (`backend/core/auth_dep.py`): kiểm tra quyền RBAC và mở rộng danh sách `MaDV` con thuộc `MaDVPhamVi`.
-- `log_access(...)` & `log_change(...)` (`backend/core/audit.py`): ghi nhật ký truy cập và nhật ký thay đổi có băm nối chuỗi `MaBamChuoi`.
-- `hash_sha256(...)`, `hash_file_sha256(...)`, `encrypt_aes(...)`, `decrypt_aes(...)`, `make_pseudonym(ma_hv)`, `compute_ketqua_integrity(...)`, `compute_phieucham_integrity(...)` (`backend/core/crypto.py`).
+## 4. Cây thư mục và sở hữu
 
-## 4. Quy ước API Prefix theo mô đun
-- `/api/m01` — `m01_auth` (TV1 - Toàn)
-- `/api/m02` — `m02_catalog` (TV1 - Toàn)
-- `/api/m08` — `m08_admin` (TV1 - Toàn)
-- `/api/m03` — `m03_plan` (TV2 - Lương)
-- `/api/m05` — `m05_result_appeal` (TV2 - Lương)
-- `/api/m07` — `m07_dss_isr` (TV2 - Lương)
-- `/api/m04` — `m04_scoring` (TV3 - Dũng)
-- `/api/m06` — `m06_training` (TV3 - Dũng)
-- `/api/sync` — `sync_desk` (TV3 - Dũng)
+```text
+backend/src/app.ts             điểm nối 1: mount serverModules + deskModules
+backend/src/core/              chung: config, db, crypto, audit, errors (+ auth, hoso ở PR-00)
+backend/src/server_modules/    Lương: m01_auth, m02_catalog, m03_plan, m05_result_appeal, m07_dss_isr, m08_admin, tong_quan
+backend/src/desk_modules/      Dũng: m04_scoring, sync, m06_training
+backend/src/seed/              dữ liệu mẫu (Lương tạo, Dũng thêm phiếu chấm)
+database/                      schema v12 + migrations
+frontend/src/App.tsx           điểm nối 2: chọn chế độ Máy chủ / Bàn chấm
+frontend/src/shared/           Lương: AppShell, DataTable, RoleGate, api, auth
+frontend/src/pages_server/     Lương (trừ danh-sach/ của Dũng)
+frontend/src/pages_desk/       Dũng
+contracts/                     2 hợp đồng dữ liệu (Dũng giữ, Lương duyệt)
+```
+
+## 5. Quy ước
+
+- Nhánh `luong/<số>-<việc>`, `dung/<số>-<việc>`, `fix/<việc>`; PR nhỏ, người kia duyệt, Squash and merge.
+- Commit `<loại>(<phạm vi>): <mô tả tiếng Việt>`.
+- Lỗi API luôn có dạng `{ maLoi, thongBao }`.
+- Nhãn giao diện tiếng Việt, không hiện tên bảng hay tên cột kỹ thuật.

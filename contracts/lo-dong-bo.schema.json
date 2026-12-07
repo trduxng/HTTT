@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "lo-dong-bo",
+  "title": "Lô đồng bộ (bàn chấm → máy chủ)",
+  "description": "Mục 6.4 kế hoạch. Máy chủ trả { nhan: [soPhieu], xungDot: [soPhieu], tuChoi: [{soPhieu, lyDo}] }.",
+  "type": "object",
+  "required": ["maLo", "maBan", "soKH", "guiLuc", "phieu", "maBam"],
+  "properties": {
+    "maLo": { "type": "string" },
+    "maBan": { "type": "string" },
+    "soKH": { "type": "string" },
+    "guiLuc": { "type": "string" },
+    "phieu": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["soPhieu", "maHV", "lanKT", "maCB", "maCBXacNhan", "thoiDiemXacNhan", "maKiemTra", "chiTiet", "minhChung"],
+        "properties": {
+          "soPhieu": { "type": "string" },
+          "maHV": { "type": "string" },
+          "lanKT": { "type": "integer", "enum": [1, 2] },
+          "maCB": { "type": "string" },
+          "maCBXacNhan": { "type": "string" },
+          "thoiDiemXacNhan": { "type": "string" },
+          "maKiemTra": { "type": "string" },
+          "chiTiet": {
+            "type": "array",
+            "minItems": 7,
+            "maxItems": 7,
+            "items": {
+              "type": "object",
+              "required": ["maDT", "diem"],
+              "properties": { "maDT": { "type": "string" }, "diem": { "type": "number", "minimum": 0 }, "maLoi": { "type": ["string", "null"] } }
+            }
+          },
+          "minhChung": {
+            "type": "object",
+            "required": ["tenTep", "maBamTep"],
+            "properties": { "tenTep": { "type": "string" }, "maBamTep": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "maBam": { "type": "string" }
+  }
+}
