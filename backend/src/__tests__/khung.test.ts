@@ -8,7 +8,7 @@ import { taoDbTam } from "./helpers.js";
 
 const t = taoDbTam("khung");
 beforeAll(async () => {
-  await seedAll(t.db);
+  await seedAll(t.db, { vong: 1000 });
 });
 afterAll(() => t.don());
 

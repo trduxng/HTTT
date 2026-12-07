@@ -8,6 +8,7 @@ import path from "node:path";
 
 import express, { type NextFunction, type Request, type Response } from "express";
 
+import { kiemOrigin } from "./core/auth.js";
 import { WEB_DIST_DIR, phamVi } from "./core/config.js";
 import { ApiError } from "./core/errors.js";
 import { deskModules } from "./desk_modules/index.js";
@@ -23,6 +24,7 @@ export function createApp() {
     res.json({ trangThai: "OK", phamVi: phamVi() });
   });
 
+  app.use("/api", kiemOrigin);
   app.use("/api", serverModules());
   app.use("/api", deskModules());
 
