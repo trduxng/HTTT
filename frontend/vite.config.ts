@@ -12,7 +12,7 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["icon.svg"],
       manifest: {
-        name: "Bàn chấm Điều lệnh - Tiểu đoàn",
+        name: "Bàn chấm · Hệ thống Quản lý kiểm tra Điều lệnh cấp Tiểu đoàn",
         short_name: "Bàn chấm ĐL",
         description: "Chấm điểm điều lệnh đội ngũ ngoại tuyến tại thao trường (PWA + IndexedDB)",
         lang: "vi",

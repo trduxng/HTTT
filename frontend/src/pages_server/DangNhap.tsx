@@ -40,7 +40,11 @@ export default function DangNhap() {
   return (
     <div className="flex min-h-full items-center justify-center bg-slate-900 p-4">
       <form onSubmit={gui} className="w-full max-w-md rounded-lg bg-white p-7 shadow-xl">
-        <h1 className="text-xl font-semibold text-slate-900">HTTT Điều lệnh cấp Tiểu đoàn · Nhóm 24</h1>
+        <h1 className="text-xl font-semibold leading-snug text-slate-900">
+          Hệ thống Quản lý kiểm tra Điều lệnh
+          <br />
+          cấp Tiểu đoàn
+        </h1>
         <p className="mt-1 flex items-center gap-2 text-sm text-slate-700">
           Chế độ: Máy chủ tiểu đoàn
           <span className="inline-flex items-center gap-1">
