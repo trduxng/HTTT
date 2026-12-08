@@ -4,6 +4,7 @@ import { Router } from "express";
 import { m01Auth } from "./m01_auth/router.js";
 import { m03KeHoach } from "./m03_plan/router.js";
 import { m05KetQua } from "./m05_result_appeal/router.js";
+import { m07GiamSat } from "./m07_dss_isr/router.js";
 import { tongQuanRouter } from "./tong_quan/router.js";
 
 export function serverModules(): Router {
@@ -11,6 +12,7 @@ export function serverModules(): Router {
   r.use(m01Auth());
   r.use(m03KeHoach());
   r.use(m05KetQua());
+  r.use(m07GiamSat());
   r.use(tongQuanRouter());
   return r;
 }

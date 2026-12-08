@@ -55,7 +55,7 @@ export function StatusBadge({ mau, children }: { mau: MauTrangThai; children: Re
     xam: "bg-slate-100 text-slate-700 ring-slate-500/30",
     lam: "bg-blue-100 text-blue-800 ring-blue-600/30",
   }[mau];
-  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${k}`}>{children}</span>;
+  return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${k}`}>{children}</span>;
 }
 
 export function EmptyState({ tieuDe, moTa, children }: { tieuDe: string; moTa?: string; children?: ReactNode }) {
