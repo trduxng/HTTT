@@ -9,12 +9,13 @@ import { AppShell } from "../shared/AppShell";
 import { AuthProvider, useAuth } from "../shared/auth";
 import ChuaLam from "./ChuaLam";
 import DangNhap from "./DangNhap";
+import DotKiemTra from "./dot-kiem-tra";
 import KetQuaCuaToi from "./ket-qua-cua-toi";
 import TongQuan from "./tong-quan";
 
 const MAN: Record<string, ReactNode> = {
   "/tong-quan": <TongQuan />,
-  "/dot-kiem-tra": <ChuaLam tieuDe="Đợt kiểm tra" maBaoCao="MB01 rút gọn" pr="PR-02" nguoi="Lương" />,
+  "/dot-kiem-tra": <DotKiemTra />,
   "/danh-sach": <ChuaLam tieuDe="Danh sách dự kiểm tra" maBaoCao="MB02" pr="PR-03" nguoi="Dũng" />,
   "/giam-sat": <ChuaLam tieuDe="Giám sát bàn chấm" maBaoCao="ISR-S" pr="PR-06" nguoi="Lương" />,
   "/ket-qua": <ChuaLam tieuDe="Kết quả đợt" maBaoCao="MH04 · MB03" pr="PR-07" nguoi="Lương" />,

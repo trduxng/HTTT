@@ -49,7 +49,7 @@ Ký hiệu: `BC-x` là màn chế độ Bàn chấm, `MC-x` là màn chế độ
 
 | Bước nghiệp vụ (QT01) | Màn | Ai dùng | Chế độ | Mã báo cáo | Người làm |
 |---|---|---|---|---|---|
-| (1)–(4) Lập đợt kiểm tra, gán bãi, bàn chấm, giám khảo, hạn phúc tra | **MC-1 Đợt kiểm tra** | Phòng ĐT | Máy chủ | MB01 rút gọn | Lương |
+| (1)–(4) Lập đợt kiểm tra, gán bãi, bàn chấm, hạn phúc tra | **MC-1 Đợt kiểm tra** | Phòng ĐT | Máy chủ | MB01 rút gọn | Lương |
 | (5)–(8) Đơn vị lập danh sách, trợ lý đối chiếu, chốt và xuất gói cho bàn chấm | **MC-2 Danh sách dự kiểm tra** | Chỉ huy c1–c6 (lập, theo đơn vị), trợ lý (đối chiếu, chốt) | Máy chủ | MB02 | Dũng |
 | (9) Nhận phân công, nạp gói danh mục, đăng nhập ngoại tuyến | **BC-0 Mở bàn** | Giám khảo, tổ trưởng | Bàn chấm | – | Dũng |
 | (10)–(13) Hô khẩu lệnh, chấm 7 động tác, ghi lỗi, chụp ảnh phiếu, ghi vắng | **BC-1 Chấm điểm** | Giám khảo | Bàn chấm | MH01 | Dũng |
@@ -134,7 +134,7 @@ Mỗi màn ghi: mục đích một dòng, thành phần, ràng buộc, nút chí
 
 ### MC-1 Đợt kiểm tra (Lương)
 - Mục đích: lập MB01 rút gọn cho một đợt.
-- Thành phần: danh sách đợt (trái) và biểu mẫu đợt (phải): số KH, năm học, đợt, từ ngày đến ngày, hạn phúc tra; bảng **Bàn chấm × Giám khảo** (4 dòng, chọn bãi, giám khảo, tổ trưởng).
+- Thành phần: danh sách đợt (trái) và biểu mẫu đợt (phải): số KH, năm học, đợt, từ ngày đến ngày, hạn phúc tra; bảng **Bàn chấm** tham gia đợt (4 dòng, chọn bãi). Phân công giám khảo cho từng bàn làm thủ công như báo cáo (xem 6A.1).
 - Phần chỉ thiết kế (lịch theo đơn vị, chỉ tiêu) không hiện ở chế độ thử nghiệm, kể cả dạng nút mờ.
 - Nút chính: **Lưu đợt kiểm tra**. Nút phụ: In MB01.
 
@@ -400,10 +400,12 @@ Từ đây trở đi mọi thay đổi đi qua PR như mục 6.3.
 
 ### 6.1. Nguyên tắc phân công
 
+Chi tiết từng PR của từng người (tệp, API, bảng, test, prompt, lịch, điểm bàn giao) ở **mục 6A**.
+
 Chia theo **mô đun của báo cáo (Bảng 35)** để lúc bảo vệ ai cũng chỉ ra được phần mình trong báo cáo (ý này lấy từ kế hoạch của Dũng):
 
 - **Lương** sở hữu **M01, M02, M03, M05, M07, M08 (quản trị)**: khung ứng dụng, đăng nhập, phân quyền, Tổng quan, MC-1, MC-3 Giám sát (ISR-S thuộc M07), MC-4, MC-5, Quản trị đủ 3 thẻ; giai đoạn 2: MC-6 phúc tra, MC-8 báo cáo, MC-9 DSS/ISR.
-- **Dũng** sở hữu **M04, M06 và đồng bộ**: sửa schema phiếu chấm (migration 013), MC-2 Danh sách MB02 + xuất gói danh mục (nên một người giữ cả hai đầu của hợp đồng gói), PWA bàn chấm BC-0 đến BC-3, API nhận lô + tín hiệu 60 giây của bàn, minh chứng (TH3), `start_ban_cham.bat`, benchmark KB1–KB5; giai đoạn 2: MC-7 luyện tập.
+- **Dũng** sở hữu **M04, M06 và đồng bộ**: sửa schema phiếu chấm (migration 015), MC-2 Danh sách MB02 + xuất gói danh mục (nên một người giữ cả hai đầu của hợp đồng gói), PWA bàn chấm BC-0 đến BC-3, API nhận lô + tín hiệu 60 giây của bàn, minh chứng (TH3), `start_ban_cham.bat`, benchmark KB1–KB5; giai đoạn 2: MC-7 luyện tập.
 - Ranh giới giữa hai người là **hai hợp đồng dữ liệu** (mục 6.4): *gói danh mục* (Lương xuất, Dũng đọc) và *lô đồng bộ* (Dũng gửi, máy chủ ghi, Lương đọc để tính điểm).
 
 ### 6.2. Sở hữu thư mục (để không đụng nhau)
@@ -416,7 +418,7 @@ backend/src/
   desk_modules/                 # Dũng: m04_scoring (MB02, gói, minh chứng), sync (lô, tín hiệu bàn), m06_training
 database/
   schema_v12_sqlite.sql         # không sửa tay
-  migrations/                   # 013 (Dũng), 014 (Lương); người kia duyệt
+  migrations/                   # 014, 017 (Lương); 015, 016 (Dũng); người kia duyệt
   seed_data.ts                  # Lương tạo, Dũng thêm phiếu chấm mẫu
 frontend/src/
   App.tsx                       # điểm nối 2: chọn chế độ Máy chủ / Bàn chấm
@@ -477,9 +479,9 @@ Máy chủ trả về: `{ nhan: [...soPhieu], xungDot: [...soPhieu], tuChoi: [{s
 
 | # | Nhánh | Người | Nội dung | Phụ thuộc | Ước lượng |
 |---|---|---|---|---|---|
-| 00 | `luong/00-dang-nhap-phan-quyen` | Lương | Đăng nhập, phân quyền, `AppShell`, `RoleGate`, thực đơn và trang mặc định theo hồ sơ, cờ `HTTT_PHAM_VI`, thành phần dùng chung (mục 5A.6) | 6.0 | 2 ngày |
-| 01 | `dung/01-sua-schema-phieu-cham` | Dũng | Migration 013 sửa lỗ hổng schema v12 (mục 7) + test | 6.0 (làm song song với 00) | 1 ngày |
-| 00b | `luong/00b-tong-quan` | Lương | Trang Tổng quan + `/api/tong-quan` (mục 5A.4) | 00 | 1,5 ngày |
+| 00 | `luong/00-dang-nhap-phan-quyen` | Lương | Đăng nhập, phân quyền, `AppShell`, `RoleGate`, thực đơn và trang mặc định theo hồ sơ, cờ `HTTT_PHAM_VI`, thành phần dùng chung (mục 5A.6). **Đã xong, chờ đẩy** | 6.0 | 2 ngày |
+| 01 | `dung/01-sua-schema-phieu-cham` | Dũng | Migration 015 sửa lỗ hổng schema v12 (mục 7) + test | 6.0 (làm song song với 00) | 1 ngày |
+| 00b | `luong/00b-tong-quan` | Lương | Trang Tổng quan + `/api/tong-quan` (mục 5A.4). **Đã xong, chờ đẩy** | 00 | 1,5 ngày |
 | 02 | `luong/02-dot-kiem-tra-mb01` | Lương | MC-1 | 00 | 1 ngày |
 | 03 | `dung/03-danh-sach-mb02-goi` | Dũng | MC-2 + `GET /api/desk/package/:maBan` đúng hợp đồng gói | 01, 02 | 1,5 ngày |
 | 04 | `dung/04-pwa-mo-ban-cham-diem` | Dũng | Khung PWA (manifest, service worker, Dexie 4 bảng + `GOI_DANHMUC`), BC-0, BC-1 | 03 (trước đó dùng gói mẫu) | 2 ngày |
@@ -487,7 +489,8 @@ Máy chủ trả về: `{ nhan: [...soPhieu], xungDot: [...soPhieu], tuChoi: [{s
 | 06 | `luong/06-giam-sat-ban-cham` | Lương | MC-3 (đọc `BANCHAM`, `NHATKY_BAN`, phiếu xung đột) | 05 | 1 ngày |
 | 07 | `luong/07-ket-qua-mb03` | Lương | MC-4, MC-5 | 01, 05 | 1,5 ngày |
 | 08 | `luong/08-quan-tri` | Lương | MC-0 đủ 3 thẻ, quét toàn vẹn TH2, sao lưu | 00 | 1,5 ngày |
-| 09 | `dung/09-trien-khai-demo` | Dũng | HTTPS nội bộ (mục 10.3), `start_all.bat`, `start_ban_cham.bat`, benchmark KB1–KB5, kịch bản demo mục 9 | 05, 07 | 1 ngày |
+| 09a | `luong/09a-https-noi-bo` | Lương | HTTPS nội bộ (mục 10.3), `start_all.bat` tạo chứng chỉ | 00 | 0,5 ngày |
+| 09b | `dung/09b-benchmark-ban-cham` | Dũng | `start_ban_cham.bat`, benchmark KB1–KB5, kịch bản demo mục 9 | 05, 07 | 0,5 ngày |
 
 **Giai đoạn 2: phần "chỉ thiết kế" có mã nguồn ẩn (làm khi giai đoạn 1 đã demo trọn vẹn)**
 
@@ -497,9 +500,220 @@ Máy chủ trả về: `{ nhan: [...soPhieu], xungDot: [...soPhieu], tuChoi: [{s
 | 11 | `dung/11-luyen-tap` | Dũng | API MB06, MB07 + MC-7 | 05 | 1,5 ngày |
 | 12 | `luong/12-bao-cao-dss-isr` | Lương | MC-8 (MB08, MB09), MC-9 (QD1–QD6, ISR-I, chọn mẫu đối chứng ISR-R) | 10, 11 | 2 ngày |
 
-Thứ tự gộp vào `main`: **6.0 (đẩy thẳng) → 00 → 01 → 00b → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09**, rồi **10 → 11 → 12**. Hai người làm song song từ ngày 1: Lương đi 00 → 00b → 02 → 06 → 07 → 08, Dũng đi 01 → 03 → 04 → 05 → 09. Điểm hội tụ là PR 05: Lương chỉ tính điểm thật khi lô đồng bộ của Dũng đã vào `main`; trước đó dùng dữ liệu seed.
+Thứ tự gộp vào `main`: **6.0 (đẩy thẳng) → 00 → 01 → 00b → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09a → 09b**, rồi **10 → 11 → 12**. Hai người làm song song từ ngày 1: Lương đi 00 → 00b → 02 → 06 → 07 → 08, Dũng đi 01 → 03 → 04 → 05 → 09. Điểm hội tụ là PR 05: Lương chỉ tính điểm thật khi lô đồng bộ của Dũng đã vào `main`; trước đó dùng dữ liệu seed.
 
 Giai đoạn 1 khoảng 8,5 ngày (Lương) và 7,5 ngày (Dũng). Giai đoạn 2 thêm khoảng 3,5 và 1,5 ngày.
+
+---
+
+## 6A. Phân việc chi tiết: Lương và Dũng
+
+Mục này là bản giao việc dùng hằng ngày. Mỗi PR ghi đủ: mục tiêu, tệp, màn hình, API, bảng và trigger, điều kiện "xong", test bắt buộc và prompt dán vào Antigravity. Mục 6.5 chỉ còn là bảng tóm tắt.
+
+### 6A.1. Hiện trạng ngày 08/12/2026
+
+| Hạng mục | Trạng thái | Ghi chú |
+|---|---|---|
+| Repo `trduxng/HTTT` | **Vẫn trống** (kiểm tra lúc 08/12: chưa có nhánh nào) | Chờ cấp quyền ghi cho người đẩy code |
+| Bước 6.0 khởi tạo + PR-00 + PR-00b của Lương | **Đã làm xong và chạy test**, nằm trong `htttqs/luong_code/httt-luong-pr00.bundle` (3 nhánh nối tiếp) | 37 test backend (`khung`, `dang_nhap`, `tong_quan`) + test frontend; ảnh chụp 7 tài khoản mẫu trong `luong_code/anh_chup/` |
+| Đã có sẵn cho Dũng dùng | `core/` (db, auth, hoso, audit, crypto, config, errors), seed 450 HV c1–c6, BAN01–04, KH2601 + KH2502, phiếu chấm mẫu, `contracts/` 2 JSON schema, migration 014, `desk_modules/index.ts` rỗng, `frontend/src/pages_desk/index.tsx` rỗng, `start_all.bat`, `start_ban_cham.bat` | Dũng **không** cần dựng lại khung |
+| `POST /api/ket-qua/tinh` | Đang trả 501 "làm ở PR-07" | Lương làm ở PR-07 |
+
+**Đẩy code lên repo trống (việc đầu tiên khi có quyền, Lương làm, khoảng 15 phút).** Bundle tách từ commit Python cũ `5588e27` nên nhánh khởi tạo phải trở thành `main`:
+
+```bash
+git clone https://github.com/trduxng/HTTT.git && cd HTTT
+git fetch ../luong_code/httt-luong-pr00.bundle \
+  luong/00-khoi-tao-node-react:luong/00-khoi-tao-node-react \
+  luong/00-dang-nhap-phan-quyen:luong/00-dang-nhap-phan-quyen \
+  luong/00b-tong-quan:luong/00b-tong-quan
+git push origin luong/00-khoi-tao-node-react:main          # bước 6.0: đẩy thẳng main
+git push -u origin luong/00-dang-nhap-phan-quyen luong/00b-tong-quan
+```
+Sau đó: mở PR-00 (`luong/00-dang-nhap-phan-quyen → main`) và PR-00b (`luong/00b-tong-quan → luong/00-dang-nhap-phan-quyen`, gộp xong PR-00 thì đổi đích sang `main`); bật bảo vệ nhánh `main`; thêm Dũng làm cộng tác viên. Commit tiếp theo trên `main` (qua PR) thay `docs/KE_HOACH.md` trong repo bằng bản mới nhất của file này.
+
+**Đánh số migration.** Bộ chạy migration (`core/db.ts`) chỉ chạy tệp có số **lớn hơn** `PRAGMA user_version`. Vì 014 đã vào trước, migration sửa phiếu chấm của Dũng phải mang số **015**, không phải 013 như bản trước. Quy ước: ai mở PR có migration thì lấy số kế tiếp chưa dùng trên `main`; nếu người kia gộp trước, đổi số khi rebase.
+
+| Số | Người | PR | Nội dung |
+|---|---|---|---|
+| 014 | Lương | 00 | `HoSo`, `DoiMatKhauLuc` (đã có) |
+| 015 | Dũng | 01 | Khoá phiếu chấm, `Xung đột`, `DiemToiDa`, `BANCHAM` 4 trạng thái (mục 7) |
+| 016 | Dũng | 03 | `DSDUKIEMTRA.TrangThai`, `GhiChuTraLai` (v12 không có cột trạng thái danh sách) |
+| 017 | Lương | 07 | Siết trigger `KETQUA` (phải có `DONPHUCTRA.TrangThai = 'Đã xử lý'`), chặn UPDATE `NHATKY_TRUYCAP` |
+
+**Hai quyết định nhỏ để giữ 41 bảng:**
+- *Phân công giám khảo cho bàn* (bước 9) không có bảng trong v12. Giữ đúng báo cáo: việc phân công do Chủ nhiệm Khoa làm thủ công; gói của mỗi bàn chứa **toàn bộ** tài khoản Khoa QSC đang hoạt động (khoảng 10–20 người), ai thực sự chấm ghi ở `PHIEUCHAM.MaCB`, `MaBan`. MC-1 chỉ chọn bàn và bãi cho đợt. "Lịch chấm của tôi" ở Tổng quan lấy từ phiếu đã chấm (đúng như code PR-00b đang làm).
+- *Khoá ký lô của từng bàn* không có cột trong `BANCHAM`. Không lưu: máy chủ tính `khoaBan = HMAC(HTTT_KHOA_PHIEN, MaBan + "|" + SoKH)` bằng `kyHmac` trong `core/crypto.ts`, đưa vào gói, bàn dùng để ký lô.
+
+### 6A.2. Lịch làm việc
+
+Giả định bắt đầu khi repo có quyền ghi (08/12). Ô in đậm là điểm bàn giao (6A.3).
+
+| Ngày | Lương | Dũng |
+|---|---|---|
+| T3 08/12 | Đẩy bundle, mở PR-00, PR-00b, bật bảo vệ nhánh | Clone, chạy `start_all.bat`, đọc `core/`; **duyệt PR-00, PR-00b** (H1) |
+| T4 09/12 | PR-02 Đợt kiểm tra (MC-1) | PR-01 migration 015 + test |
+| T5 10/12 | PR-08 Quản trị (phần danh mục, tài khoản) | PR-03 Danh sách MB02 (MC-2), migration 016 |
+| T6 11/12 | PR-08 (sao lưu, quét toàn vẹn TH2); duyệt PR-01 | PR-03 xuất gói `GET /api/desk/package/:maBan`; **H2: gói chạy được** |
+| T7 12/12 | PR-06 Giám sát (MC-3) trên dữ liệu seed | PR-04 khung PWA, Dexie, BC-0 Mở bàn |
+| T2 14/12 | PR-07 tính ĐTB, xếp loại, duyệt (MC-4) | PR-04 BC-1 Chấm điểm, chụp và nén ảnh |
+| T3 15/12 | PR-07 in MB03, xem phiếu gốc; migration 017 | PR-05 BC-2 Xác nhận, `POST /api/sync/batch` |
+| T4 16/12 | PR-09a HTTPS nội bộ; duyệt PR-04 | PR-05 BC-3, tín hiệu bàn, minh chứng TH3; **H3, H4** |
+| T5 17/12 | Chạy lại MC-3, MC-4 trên lô thật; **H5** | PR-09b benchmark KB1–KB5, `start_ban_cham.bat` |
+| T6 18/12 | Diễn tập mục 9 cùng Dũng, chụp ảnh TH1–TH4, quay video | Diễn tập mục 9, chụp ảnh BC-0 đến BC-3 trên máy tính bảng |
+| Từ 21/12 | Giai đoạn 2: PR-10 phúc tra, PR-12 báo cáo DSS/ISR | Giai đoạn 2: PR-11 luyện tập; hỗ trợ PR-12 phần ISR-R |
+
+Khối lượng còn lại giai đoạn 1: Lương khoảng 5,5 ngày, Dũng khoảng 7,5 ngày. Dũng nằm trên đường găng (PR-03 → 04 → 05), nên Lương nhận thêm phần HTTPS (PR-09a) và mọi việc chờ Dũng thì làm trước trên dữ liệu seed.
+
+### 6A.3. Điểm bàn giao giữa hai người
+
+| Mã | Từ → đến | Bàn giao cái gì | Bên nhận cần trước ngày | Nếu trễ thì |
+|---|---|---|---|---|
+| H1 | Lương → Dũng | `main` có khung, `core/`, seed, `contracts/`, quyền trong `QUYEN` (PR-00 gộp) | 09/12 | Dũng làm PR-01 trên nhánh tách từ bundle, rebase sau |
+| H2 | Dũng → Lương | Migration 015 gộp: trạng thái `Xung đột`, UNIQUE `(SoKH, MaHV, LanKT)` | 11/12 | Lương sửa truy vấn đếm xung đột ở `tong_quan/service.ts` (hiện đếm `GROUP BY … HAVING COUNT(*) > 1`, sau 015 phải đếm `TrangThai = 'Xung đột'`) khi 015 vào |
+| H3 | Dũng → Lương | API `POST /api/sync/xung-dot/:soPhieu/giai-quyet` và tác vụ đánh dấu bàn `Mất kết nối` (quá 3 chu kỳ 60 giây) | 16/12 | MC-3 hiển thị xung đột ở chế độ chỉ xem |
+| H4 | Dũng → Lương | `GET /api/minhchung/:maMC` (kiểm `MaBamTep`, ghi `NHATKY_TRUYCAP`) và hàm `xoaMinhChungHetHan()` xuất từ `desk_modules/m04_scoring/minhchung.ts` | 16/12 | MC-4 ẩn khung ảnh; thẻ Sao lưu ẩn nút dọn ảnh |
+| H5 | Dũng → Lương | Lô đồng bộ thật từ 2 máy tính bảng (PR-05 gộp) | 17/12 | Lương kiểm MC-4 trên phiếu mẫu của seed |
+| H6 | Lương → Dũng | MC-1 lưu bàn tham gia đợt + `BANCHAM.MaBai` (PR-02 gộp) | 10/12 | Dũng xuất gói với BAN01–04 của seed |
+| H7 | Cả hai | Hợp đồng `contracts/*.schema.json`: Dũng sửa, Lương duyệt; có thay đổi thì sửa cả test hợp đồng ở hai phía trong cùng PR | luôn | Không gộp PR làm lệch hợp đồng |
+
+**Quy tắc hằng ngày:** PR mở trước 17h thì người kia duyệt trong tối cùng ngày. Không sửa tệp ngoài thư mục của mình (mục 6.2) trừ 2 điểm nối. Cuối mỗi PR ghi 1–3 dòng vào `docs/ai_log/log_<ten>.md` (prompt đã dùng, lỗi AI làm sai, đã sửa gì) để đưa vào Phụ lục B.
+
+### 6A.4. Phần việc của Lương
+
+Sở hữu: `backend/src/core/`, `backend/src/server_modules/`, `frontend/src/shared/`, `frontend/src/pages_server/` (trừ `danh-sach/`), `database/seed/`, migration 014, 017.
+
+**PR-00, PR-00b (đã xong, chờ đẩy).** Đăng nhập, phân quyền, `AppShell`, đổi mật khẩu, Tổng quan 4 biến thể, Kết quả của tôi. Chi tiết ở mục 5A.
+
+#### PR-02 `luong/02-dot-kiem-tra-mb01` — MC-1 Đợt kiểm tra (1 ngày)
+- **Tệp:** `server_modules/m03_plan/{router,service}.ts`, `__tests__/m03_plan.test.ts`, `pages_server/dot-kiem-tra/index.tsx`, một dòng `use()` trong `server_modules/index.ts`.
+- **API:**
+  - `GET /api/dot-kiem-tra` (`KEHOACH.XEM`): danh sách đợt.
+  - `GET /api/dot-kiem-tra/:soKH`: đợt + bàn tham gia.
+  - `POST /api/dot-kiem-tra` (`KEHOACH.SUA`): `{soKH, namHoc, dotKT, tuNgay, denNgay, hanPhucTra, dsBan[{maBan, maBai}]}`.
+  - `PATCH /api/dot-kiem-tra/:soKH` (`KEHOACH.SUA`): chặn khi đợt đã có phiếu chấm.
+  - `GET /api/dot-kiem-tra/:soKH/in`: trang in MB01 (HTML khổ A4, 3 phần đầu, thân, cuối).
+- **Bảng:** `KEHOACH` (C, R, U), `BANCHAM` (R, U `MaBai`), `BAIKIEMTRA` (R), `NHATKY_THAYDOI` (ghi qua `ghiThayDoi` mỗi lần sửa).
+- **Ràng buộc dùng sẵn của v12:** `UNIQUE(NamHoc, DotKT)`, `CHECK(TuNgay ≤ DenNgay ≤ HanPhucTra)`; bắt lỗi SQLite và trả `409 TRUNG_DOT`, `400 DU_LIEU_SAI` bằng tiếng Việt.
+- **Xong khi:** trợ lý tạo, sửa, in được đợt; Khoa QSC và chỉ huy không thấy mục thực đơn này; phần lịch, chỉ tiêu không hiện ở `thu-nghiem`.
+- **Test:** trùng năm học + đợt → 409; hạn phúc tra trước ngày kết thúc → 400; chỉ huy `POST` → 403; sửa đợt đã có phiếu → 409; sửa đợt ghi một dòng `NHATKY_THAYDOI` có `MaBamChuoi` hợp lệ.
+- **Prompt:**
+  > "Đọc `docs/KE_HOACH.md` mục 5 (MC-1) và 6A.4 PR-02. Trên nhánh `luong/02-dot-kiem-tra-mb01`, viết `backend/src/server_modules/m03_plan` đúng các API đã liệt kê, dùng `requireAuth`, `requireQuyen`, `ghiThayDoi` có sẵn trong `core/`, không sửa `core/`. Viết test vitest + supertest đủ 5 trường hợp trong mục Test. Giao diện `frontend/src/pages_server/dot-kiem-tra`: danh sách đợt bên trái, biểu mẫu bên phải, một nút chính 'Lưu đợt kiểm tra', nút phụ 'In MB01'. Không CDN, nhãn tiếng Việt, không hiện tên cột."
+
+#### PR-08 `luong/08-quan-tri` — MC-0 Quản trị (1,5 ngày)
+- **Tệp:** `server_modules/m02_catalog/`, `server_modules/m08_admin/`, `pages_server/quan-tri/{danh-muc,tai-khoan,sao-luu}/`.
+- **API:**
+  - Danh mục: `GET /api/danh-muc/:loai`, `POST /api/danh-muc/:loai`, `PATCH /api/danh-muc/:loai/:ma` với `loai ∈ hoc-vien, don-vi, can-bo, dong-tac, loi, xep-loai, ban-cham`. Xem: `DANHMUC.XEM`; sửa: `DANHMUC.SUA`.
+  - Tài khoản và nhật ký: các API `/api/quan-tri/nguoi-dung…`, `/api/quan-tri/nhat-ky-truy-cap` ở mục 5A.5.
+  - Toàn vẹn: `POST /api/quan-tri/quet-toan-ven` trả danh sách phiếu, kết quả có `MaKiemTra` lệch (TH2); `GET /api/quan-tri/nhat-ky-thay-doi` kèm kết quả `kiemChuoiThayDoi()`.
+  - Sao lưu: `POST /api/quan-tri/sao-luu` (dùng `db.backup()` của better-sqlite3 ra `backend/data/sao-luu/httt-YYYYMMDD-HHmm.db`), `GET /api/quan-tri/sao-luu`. Phục hồi **không** làm qua web: script `npm run phuc-hoi -- <tệp>` chạy khi máy chủ dừng.
+  - Dọn ảnh hết hạn: `POST /api/quan-tri/minh-chung/don-dep` gọi `xoaMinhChungHetHan()` của Dũng (H4).
+- **Bảng:** K01–K05 (`DM_NGANH`, `DM_CAPBAC`, `DONVI`, `HOCVIEN`, `CANBO`, `BAIKIEMTRA`, `DONGTAC`, `LOIDONGTAC`, `XEPLOAI`, `BANCHAM`), `NGUOIDUNG`, `NGUOIDUNG_VAITRO`, `NHATKY_TRUYCAP`, `NHATKY_THAYDOI`; đọc `PHIEUCHAM`, `CT_PHIEUCHAM`, `KETQUA` để quét.
+- **Quy tắc dữ liệu:** `HOCVIEN.NgaySinhMaHoa` ghi bằng `maHoaAes`, chỉ `QuanTri` thấy ngày sinh đầy đủ, còn lại hiện `/**/2004`; `MaGiaDanh` sinh bằng `maGiaDanh()`; không cho xoá danh mục đã được tham chiếu, chỉ chuyển "Ngừng dùng".
+- **Xong khi:** 3 thẻ hoạt động; chỉ `QuanTri` thấy; mỗi thay đổi danh mục, tài khoản ghi `NHATKY_THAYDOI`.
+- **Test:** TH2 (trong test tạm `DROP TRIGGER`, sửa `CT_PHIEUCHAM.Diem` bằng SQL thô, chạy quét → đúng 1 phiếu lệch); sửa một dòng `NHATKY_THAYDOI` bằng SQL thô → `kiemChuoiThayDoi` báo dòng lỗi; `troly_qh` gọi API quản trị → 403; sao lưu tạo tệp mở được và có đủ 41 bảng; học viên mới có `NgaySinhMaHoa` khác chuỗi gốc.
+- **Prompt:**
+  > "Đọc `docs/KE_HOACH.md` mục 5 (MC-0), 5A.5 và 6A.4 PR-08. Viết `server_modules/m02_catalog` và `m08_admin` đúng API đã liệt kê, dùng `maHoaAes`, `maGiaDanh`, `ghiThayDoi`, `kiemChuoiThayDoi`, `maKiemTraPhieu`, `maKiemTraKetQua` trong `core/`. Giao diện `pages_server/quan-tri` một trang 3 thẻ, danh mục là một bảng có bộ chọn loại. Viết đủ 5 test trong mục Test, trong đó TH2 phải tạm xoá trigger trong test để mô phỏng sửa ngầm."
+
+#### PR-06 `luong/06-giam-sat-ban-cham` — MC-3 Giám sát (1 ngày)
+- **Tệp:** `server_modules/m07_dss_isr/giam_sat.ts` + router, `pages_server/giam-sat/`.
+- **API:** `GET /api/giam-sat?soKH=` (`BANCHAM.GIAMSAT`) trả `{ban[{maBan, maBai, trangThai, lanDongBoCuoi, soChoDongBo}], nhatKy[], tienDoDaiDoi[], xungDot[]}`. Nút "Giữ phiếu này" gọi API của Dũng `POST /api/sync/xung-dot/:soPhieu/giai-quyet` (H3).
+- **Bảng:** đọc `BANCHAM`, `NHATKY_BAN`, `PHIEUCHAM`, `CT_DSDUKIEMTRA`, `HOCVIEN`, `DONVI`. **Không ghi** trạng thái bàn (việc của tác vụ đồng bộ của Dũng).
+- **Xong khi:** bố cục giống ảnh `giam_sat_ban_cham.png`, thêm tiến độ theo đại đội, 4 màu trạng thái (Trực tuyến xanh, Ngoại tuyến xám, Mất kết nối đỏ, Hỏng đỏ đậm), tự làm mới 30 giây, nhãn không còn tên bảng, tên cột.
+- **Test:** chỉ `TroLy`, `QuanTri` gọi được; tiến độ c1 đúng bằng số phiếu đã xác nhận / số dự kiểm tra trên seed; bàn có `TrangThai = 'Ngoại tuyến'` trả đúng giá trị (cần migration 015).
+- **Prompt:**
+  > "Đọc `docs/KE_HOACH.md` mục 5 (MC-3) và 6A.4 PR-06, xem ảnh `giam_sat_ban_cham.png`. Viết `GET /api/giam-sat` trong `server_modules/m07_dss_isr`, chỉ đọc, mọi truy vấn qua `applyScope`. Giao diện giữ bố cục 4 thẻ số + 2 bảng, thêm khối tiến độ 6 đại đội và bảng phiếu xung đột có nút 'Giữ phiếu này' gọi `POST /api/sync/xung-dot/:soPhieu/giai-quyet`."
+
+#### PR-07 `luong/07-ket-qua-mb03` — MC-4 Kết quả đợt (1,5 ngày)
+- **Tệp:** `server_modules/m05_result_appeal/{router,service,in_mb03}.ts`, `database/migrations/017_siet_ketqua.sql`, `pages_server/ket-qua/`.
+- **API:**
+  - `POST /api/ket-qua/tinh` (`KETQUA.TINH`, thay 501): `{soKH}`. Lấy phiếu `Đã xác nhận`, `LanKT` lớn nhất của mỗi học viên; ĐTB = trung bình 7 điểm, làm tròn 2 chữ số; `MaXL` theo `XEPLOAI` (`DiemTu ≤ ĐTB < DiemDen`); `PhaiKTLai = 1` nếu Không đạt; `MaKiemTra = maKiemTraKetQua(...)`; ghi `KETQUA` trạng thái `Chờ duyệt` trong một giao dịch. Từ chối `409` nếu còn phiếu `Xung đột`, còn bàn chưa gửi lô cuối, hoặc đợt đã duyệt.
+  - `POST /api/ket-qua/duyet` (`KETQUA.TINH`): chuyển `Đã duyệt`, ghi `NgayDuyet`, `MaCBDuyet`.
+  - `GET /api/ket-qua?soKH=&maDV=&q=` (đã có, thêm lọc và 7 cột điểm).
+  - `GET /api/ket-qua/:soKH/:maHV/phieu`: phiếu gốc 7 điểm + `maMC` để gọi API ảnh của Dũng (`MINHCHUNG.XEM`).
+  - `GET /api/ket-qua/:soKH/in?maDV=` (`KETQUA.IN`): MB03 A4.
+- **Bảng:** `KETQUA` (C, U), `PHIEUCHAM`, `CT_PHIEUCHAM`, `XEPLOAI`, `HOCVIEN`, `DONVI` (R). Trigger liên quan: `trg_block_update_ketqua_daduyet`, `trg_block_delete_ketqua_daduyet` (siết thêm ở 017).
+- **Xong khi:** nút chính đổi theo trạng thái *Tính → Duyệt → In*; sau duyệt không còn nút tính; chỉ huy, Ban Giám đốc chỉ thấy In; ngăn bên phải hiện ảnh phiếu khi H4 đã có.
+- **Test:** ĐTB biên 8,50 → Giỏi, 4,99 → Không đạt; còn xung đột → 409; tính lại sau duyệt → 409; TH1: `UPDATE KETQUA` đã duyệt bằng SQL thô bị trigger chặn; sau 017, có phiếu trả lời `Điều chỉnh` nhưng đơn chưa `Đã xử lý` vẫn bị chặn; chỉ huy c3 không thấy dòng c1; Ban Giám đốc gọi tính → 403.
+- **Prompt:**
+  > "Đọc `docs/KE_HOACH.md` mục 5 (MC-4), mục 7 (ghi chú trigger KETQUA) và 6A.4 PR-07. Thay 501 ở `POST /api/ket-qua/tinh` bằng cách tính đã mô tả, thêm các API duyệt, xem phiếu, in MB03, viết migration `017_siet_ketqua.sql`. Giao diện `pages_server/ket-qua`: bảng 7 cột điểm, ĐTB, xếp loại, trạng thái; mỗi lúc một nút chính. Viết đủ 7 test trong mục Test."
+
+#### PR-09a `luong/09a-https-noi-bo` — HTTPS trong mạng nội bộ (0,5 ngày)
+- **Tệp:** `core/config.ts` (biến `HTTPS_CERT`, `HTTPS_KEY`), `backend/src/index.ts`, `start_all.bat`, `docs/CAI_DAT_MAY_TINH_BANG.md`.
+- **Xong khi:** `start_all.bat` tạo chứng chỉ tự ký bằng `mkcert` (tệp `mkcert.exe` để sẵn trong `tools/`, không tải mạng) nếu chưa có, máy chủ chạy `https://<IP>:3443`; tài liệu 1 trang hướng dẫn cài chứng chỉ gốc lên Android và iPad.
+- **Test:** khởi động có và không có chứng chỉ; cookie phiên thêm cờ `Secure` khi chạy HTTPS.
+
+#### Giai đoạn 2 của Lương (từ 21/12)
+- **PR-10 `luong/10-phuc-tra`** (1,5 ngày): `server_modules/m05_result_appeal/phuc_tra.ts`; API `POST /api/phuc-tra/don` (học viên, `ChiCuaMinh`), `GET /api/phuc-tra/don`, `POST /api/phuc-tra/don/:soDon/xet` (áp R1–R4: quá `HanPhucTra`, chưa xác nhận đơn vị, không có kết quả, động tác đã phúc tra), `POST /api/phuc-tra/don/:soDon/phieu-tra-loi` (MB05, cập nhật `KETQUA` qua `ghiThayDoi`); bảng `DONPHUCTRA`, `CT_DONPHUCTRA`, `PHIEUTRALOI`, `CT_PHIEUTRALOI`, `KETQUA`. Chấm lại dùng BC-1 ở chế độ phúc tra (Dũng thêm cờ ở PR-11). Test: 4 quy tắc R1–R4, giám khảo phúc tra trùng người chấm lần 1 → 409, kết quả cập nhật làm `MaKiemTra` mới khớp.
+- **PR-12 `luong/12-bao-cao-dss-isr`** (2 ngày): MC-8 (MB08 từ `KETQUA`, `DONPHUCTRA`; MB09 từ `PHIEUDANGKY`, `PHIEUNHANXET`), MC-9 (QD1–QD6 so `CHITIEU_HUANLUYEN`, `KEHOACH_LUYENTAP` với thực tế, sinh `CANHBAO` theo `QUYTAC_CANHBAO`; ISR-I tính `PHANTICH_TONGHOP`; ISR-R chọn 5% phiếu + phiếu lệch > 2 độ lệch chuẩn vào `DOICHUNG`). Tất cả ẩn khi `thu-nghiem`, máy chủ trả 404.
+
+### 6A.5. Phần việc của Dũng
+
+Sở hữu: `backend/src/desk_modules/`, `frontend/src/pages_desk/`, `frontend/src/pages_server/danh-sach/`, `frontend/public/` (manifest, service worker), `contracts/`, migration 015, 016, `start_ban_cham.bat`, `backend/scripts/benchmark/`.
+
+Dùng lại từ `core/` (không sửa): `getDb`, `requireAuth`, `requireQuyen`, `applyScope`, `ghiTruyCap`, `ghiThayDoi`, `sha256`, `kyHmac`, `maKiemTraPhieu`, `kiemMatKhau`, `ApiError`, `duLieuSai`, `khongCoQuyen`, `nowIso`. Cần thêm gì vào `core/` thì mở PR riêng nhỏ, Lương duyệt.
+
+#### PR-01 `dung/01-sua-schema-phieu-cham` — migration 015 (1 ngày)
+- **Tệp:** `database/migrations/015_khoa_phieu_cham.sql`, `backend/src/__tests__/schema_015.test.ts`.
+- **Nội dung:** đúng 6 điểm ở mục 7. Vì cần thêm `'Xung đột'` vào CHECK của `PHIEUCHAM.TrangThai` và `'Ngoại tuyến'` vào `BANCHAM.TrangThai`, hai bảng này phải **dựng lại** (SQLite không sửa được CHECK): đầu tệp ghi `PRAGMA foreign_keys = OFF;` (bộ chạy migration nhận diện dòng này), tạo `PHIEUCHAM_moi`, chép dữ liệu, xoá bảng cũ, đổi tên, tạo lại chỉ mục và **mọi** trigger của bảng (trigger cũ mất khi xoá bảng). UNIQUE dùng chỉ mục một phần: `CREATE UNIQUE INDEX ux_phieucham_kh_hv_lan ON PHIEUCHAM(SoKH, MaHV, LanKT) WHERE TrangThai <> 'Xung đột'`. Trigger phiếu đã xác nhận (mục 7) bổ sung: cho phép chuyển `'Xung đột' → 'Chưa xác nhận'` khi tổ trưởng chọn giữ phiếu.
+- **Xong khi:** chạy `npm run seed` từ đầu và chạy migration trên CSDL seed cũ đều qua; số dòng `PHIEUCHAM`, `CT_PHIEUCHAM`, `MINHCHUNG` giữ nguyên; `PRAGMA foreign_key_check` rỗng; test cũ của Lương vẫn xanh.
+- **Test:** 6 nhóm test ở mục 7 (đã chạy thử SQL trên v12) + giữ nguyên dữ liệu sau khi dựng lại bảng + `PRAGMA integrity_check = ok`.
+- **Prompt:**
+  > "Đọc `docs/KE_HOACH.md` mục 7 và 6A.5 PR-01, đọc `database/schema_v12_sqlite.sql` và `backend/src/core/db.ts` (migration chạy theo `user_version`). Viết `database/migrations/015_khoa_phieu_cham.sql`: dựng lại `PHIEUCHAM`, `BANCHAM` để thêm giá trị CHECK, tạo lại toàn bộ chỉ mục và trigger, thêm 3 trigger `CT_PHIEUCHAM`, trigger giới hạn `DiemToiDa`, chỉ mục UNIQUE một phần. Viết test vitest cho từng điểm ở mục 7 và test giữ nguyên số dòng sau migration. Không sửa `core/` và schema v12."
+
+#### PR-03 `dung/03-danh-sach-mb02-goi` — MC-2 Danh sách + gói danh mục (1,5 ngày)
+- **Tệp:** `desk_modules/m04_scoring/{danh_sach,goi}.ts` + router, `database/migrations/016_trangthai_danhsach.sql`, `pages_server/danh-sach/`, `__tests__/danh_sach.test.ts`, `__tests__/goi.test.ts`.
+- **Migration 016:** `ALTER TABLE DSDUKIEMTRA ADD COLUMN TrangThai TEXT NOT NULL DEFAULT 'Nháp' CHECK (TrangThai IN ('Nháp','Chờ đối chiếu','Trả lại','Đã chốt'))` và `GhiChuTraLai TEXT`.
+- **API:**
+  - `GET /api/danh-sach?soKH=` (`DANHSACH.LAP`): trợ lý thấy 6 đại đội và trạng thái; chỉ huy chỉ thấy đơn vị mình (`applyScope`).
+  - `POST /api/danh-sach` `{soKH, maDV}`: tạo từ `HOCVIEN` của đơn vị, mọi người `Dự kiểm tra`, `QuanSo` = số học viên.
+  - `PATCH /api/danh-sach/:soDS/hoc-vien/:maHV` `{trangThai, lyDoVang}` (chỉ khi `Nháp` hoặc `Trả lại`).
+  - `POST /api/danh-sach/:soDS/gui` (chỉ huy) → `Chờ đối chiếu`.
+  - `POST /api/danh-sach/:soDS/tra-lai` `{ghiChu}`, `POST /api/danh-sach/:soDS/chot` (`DANHSACH.CHOT`). Chốt tự đối chiếu: học viên thuộc đúng đơn vị, không trùng đơn vị khác trong cùng đợt, `QuanSo` khớp.
+  - `GET /api/desk/package/:maBan?soKH=` (`DANHSACH.CHOT`): chỉ khi 6 đơn vị đã chốt; trả JSON đúng `contracts/goi-danh-muc.schema.json`: học viên dự kiểm tra (họ tên che một phần, không ngày sinh), 7 động tác, lỗi, giám khảo Khoa QSC (`MatKhauBam`, `Muoi`, `laToTruong` từ `HoSo = 'ToTruong'`), `khoaBan`, `maBam = sha256` toàn gói. Ghi `NHATKY_TRUYCAP` "XUAT_GOI".
+- **Bảng:** `DSDUKIEMTRA`, `CT_DSDUKIEMTRA` (C, R, U), `HOCVIEN`, `DONVI`, `DONGTAC`, `LOIDONGTAC`, `CANBO`, `NGUOIDUNG`, `NGUOIDUNG_VAITRO` (R).
+- **Xong khi:** chỉ huy c3 lập, đánh dấu vắng, gửi; trợ lý trả lại hoặc chốt; khi đủ 6 đơn vị thì nút "Xuất gói danh mục cho bàn chấm" hiện và tải được tệp `.json`.
+- **Test:** chỉ huy c3 sửa danh sách c1 → 403; vắng không có lý do → 400 (CHECK của v12); sửa danh sách đã chốt → 409; xuất gói khi mới 5/6 đơn vị chốt → 409; gói hợp lệ theo JSON schema (dùng `ajv`); gói không chứa `NgaySinhMaHoa`; `maBam` đổi khi đổi 1 học viên.
+- **Prompt:**
+  > "Đọc `docs/KE_HOACH.md` mục 5 (MC-2), 6.4, 6A.1 (khoá bàn, phân công) và 6A.5 PR-03. Viết migration 016, `desk_modules/m04_scoring` với các API danh sách và `GET /api/desk/package/:maBan`, đăng ký trong `desk_modules/index.ts`. Kiểm gói bằng `ajv` theo `contracts/goi-danh-muc.schema.json`. Giao diện `pages_server/danh-sach`: trợ lý thấy 6 thẻ c1–c6 có trạng thái, chỉ huy thấy danh sách đơn vị mình với ô 'Vắng' và lý do. Viết đủ 7 test."
+
+#### PR-04 `dung/04-pwa-mo-ban-cham-diem` — PWA, BC-0, BC-1 (2 ngày)
+- **Tệp:** `frontend/vite.config.ts` (chỉ khối `VitePWA`, báo Lương), `frontend/public/manifest.webmanifest`, `pages_desk/{db.ts, mo-ban/, cham-diem/, anh.ts, matkhau.ts}`, `pages_desk/__tests__/`.
+- **IndexedDB (Dexie, tên `httt-ban-cham`):** `GOI_DANHMUC` (gói đang dùng), `PHIEUCHAM`, `CT_PHIEUCHAM`, `MINHCHUNG` (ảnh dạng Blob + `MaBamTep`), `HANGDOI_DONGBO`, `NHATKY_DANGNHAP`. Gọi `navigator.storage.persist()` khi mở bàn.
+- **BC-0:** nạp gói (tải từ máy chủ khi có mạng hoặc chọn tệp), kiểm `maBam`; đăng nhập giám khảo bằng WebCrypto PBKDF2 200.000 vòng so với `matKhauBam` trong gói; sai 5 lần khoá 15 phút trên máy.
+- **BC-1:** như đặc tả mục 5: danh sách học viên + tìm; nút điểm lớn ≥ 48 px; chặn `0 ≤ điểm ≤ diemToiDa` ngay ô nhập; thiếu điểm thì nút lưu mờ và ghi rõ động tác thiếu; chụp ảnh qua `getUserMedia`, dự phòng `<input type="file" capture="environment">`; nén về cạnh dài 1600 px, JPEG 0,8; băm SHA-256 bằng `crypto.subtle.digest`; lưu phiếu `Chưa xác nhận`, `SoPhieu = MaBan-yyyymmdd-NNNN`, `DaDongBo = 0`; nút phụ "Vắng có lý do".
+- **Xong khi:** tắt mạng, tải lại trang vẫn mở được (service worker), đăng nhập được, chấm được 3 học viên, dữ liệu còn sau khi tắt mở trình duyệt; chạy được trên máy tính bảng khổ 820 × 1180 ở cả hai chiều xoay.
+- **Test:** đăng nhập đúng/sai với gói mẫu (WebCrypto trong jsdom có sẵn từ Node 20); nhập 11 với `diemToiDa = 10` bị chặn; thiếu 1 điểm không lưu được; ảnh sau nén < 500 KB và băm khớp khi băm lại; số phiếu không trùng giữa 2 bàn.
+- **Prompt:**
+  > "Đọc `docs/KE_HOACH.md` mục 5 (BC-0, BC-1), 5A.1 (đăng nhập tại bàn), 10.3 và 6A.5 PR-04, xem ảnh `ban_cham_may_tinh_bang.png` để giữ bố cục 2 cột. Trong `frontend/src/pages_desk` dựng PWA ngoại tuyến bằng `vite-plugin-pwa` + Dexie với các bảng đã liệt kê; BC-0 nạp gói theo `contracts/goi-danh-muc.schema.json`, đăng nhập bằng WebCrypto PBKDF2 200.000 vòng; BC-1 chấm 7 động tác với nút điểm lớn, chặn vượt `diemToiDa`, chụp và nén ảnh rồi băm SHA-256. Không CDN, chữ tối thiểu 16 px, tương phản cao. Viết đủ 5 test."
+
+#### PR-05 `dung/05-xac-nhan-dong-bo` — BC-2, BC-3, API đồng bộ (2 ngày)
+- **Tệp:** `pages_desk/{xac-nhan,dong-bo}/`, `desk_modules/sync/{router,service,tin_hieu}.ts`, `desk_modules/m04_scoring/minhchung.ts`, `__tests__/sync.test.ts`, `__tests__/minhchung.test.ts`.
+- **BC-2:** bảng phiếu `Chờ xác nhận` có cột cảnh báo; chỉ tài khoản `laToTruong` và khác người chấm mới xác nhận; xác nhận tính `MaKiemTra` theo đúng công thức `maKiemTraPhieu` (chép công thức sang phía trình duyệt, có test so khớp hai phía), đưa vào `HANGDOI_DONGBO`.
+- **BC-3:** nút "Gửi lô ngay", tự gửi lại mỗi 60 giây khi có mạng (thử lại lùi dần), "Xuất tệp lô ra USB"; hiển thị phản hồi `nhan`, `xungDot`, `tuChoi`.
+- **API:**
+  - `POST /api/sync/batch` (xác thực bằng chữ ký `X-Ban-Chu-Ky = HMAC(khoaBan, thân lô)`, không dùng cookie): kiểm lô theo `contracts/lo-dong-bo.schema.json`; ảnh gửi dạng multipart, ghi vào `backend/data/minh-chung/<SoKH>/<SoPhieu>.jpg.enc` (mã hoá AES bằng khoá trong `.env`), so `sha256` với `maBamTep`; ghi trong **một giao dịch** theo thứ tự ở cuối mục 7; phiếu trùng `(SoKH, MaHV, LanKT)` thì giữ phiếu xác nhận sớm hơn, phiếu kia vào `Xung đột`; phiếu đã có `KETQUA` đã duyệt thì từ chối; gửi lại cùng `maLo` không sinh bản trùng; cập nhật `BANCHAM.LanDongBoCuoi`; trả `{nhan, xungDot, tuChoi}`.
+  - `POST /api/sync/tin-hieu` (cùng chữ ký): `{maBan, soChoDongBo}` mỗi 60 giây → ghi `NHATKY_BAN`, đặt `BANCHAM.TrangThai = 'Trực tuyến'`. Tác vụ nền mỗi 60 giây: bàn đang `Trực tuyến` quá 3 chu kỳ không có tín hiệu → `Mất kết nối`. Bàn chủ động báo "bắt đầu chấm không mạng" → `Ngoại tuyến`.
+  - `POST /api/sync/xung-dot/:soPhieu/giai-quyet` (`BANCHAM.GIAMSAT`): giữ một phiếu, phiếu kia giữ `Xung đột` kèm ghi `NHATKY_THAYDOI` (H3).
+  - `GET /api/minhchung/:maMC` (`MINHCHUNG.XEM`): giải mã, băm lại, lệch `MaBamTep` → `409 TRAO_ANH` (TH3); mỗi lần xem ghi `NHATKY_TRUYCAP` (H4).
+  - Hàm `xoaMinhChungHetHan()` xoá tệp ảnh quá `HanLuuTru`, giữ dòng `MINHCHUNG` (H4).
+- **Bảng:** `PHIEUCHAM`, `CT_PHIEUCHAM`, `MINHCHUNG` (C), `BANCHAM` (U), `NHATKY_BAN` (C), `NHATKY_TRUYCAP`, `NHATKY_THAYDOI` (C). Trigger chạm tới: toàn bộ trigger của migration 015.
+- **Xong khi:** 2 máy tính bảng chấm cùng lúc, một máy rút mạng giữa chừng, cắm lại thì lô tự gửi; máy chủ đủ phiếu, không trùng; MC-3 của Lương thấy trạng thái bàn đổi đúng.
+- **Test:** chữ ký sai → 401; lô gửi 2 lần → lần 2 không thêm dòng; 2 bàn cùng học viên → 1 `Xung đột`; ảnh bị sửa 1 byte trên đĩa → `GET /api/minhchung` trả 409 (TH3); lô có phiếu thiếu 1 động tác → `tuChoi`; quá 180 giây không có tín hiệu → `Mất kết nối`; 4 luồng × 30 phiếu song song không lỗi khoá CSDL (KB4).
+- **Prompt:**
+  > "Đọc `docs/KE_HOACH.md` mục 5 (BC-2, BC-3), mục 7 (thứ tự ghi trong giao dịch), 6.4, 6A.3 (H3, H4) và 6A.5 PR-05. Viết `desk_modules/sync` và `m04_scoring/minhchung.ts` đúng các API đã liệt kê, xác thực lô bằng HMAC `khoaBan`, ghi một giao dịch better-sqlite3, ảnh mã hoá AES và kiểm SHA-256. Giao diện `pages_desk/xac-nhan` và `pages_desk/dong-bo`. Viết đủ 7 test, trong đó TH3 sửa 1 byte tệp ảnh rồi gọi API."
+
+#### PR-09b `dung/09b-benchmark-ban-cham` — benchmark và chạy bàn chấm (0,5 ngày)
+- **Tệp:** `backend/scripts/benchmark/kb1_kb5.ts`, `start_ban_cham.bat` (phục vụ bản build PWA ở `http://localhost:3001` cho laptop), `docs/ket_qua_benchmark.md`.
+- **Xong khi:** chạy lại được 5 kịch bản KB1–KB5 của Bảng 45 trên 500 phiếu, in bảng thời gian; số liệu ghi vào `docs/ket_qua_benchmark.md` để cập nhật báo cáo nếu lệch.
+
+#### Giai đoạn 2 của Dũng (từ 21/12)
+- **PR-11 `dung/11-luyen-tap`** (1,5 ngày): `desk_modules/m06_training/`; API `PHIEUDANGKY` (MB06, chỉ huy lập theo đơn vị, ưu tiên học viên Không đạt), `PHIEUNHANXET` (MB07, cán bộ hướng dẫn lập); màn MC-7 trong `pages_server/luyen-tap/` (2 thẻ); cờ chế độ "Phúc tra" cho BC-1 (chỉ hiện động tác trong đơn, giám khảo khác lần 1). Ẩn khi `thu-nghiem`. Test: đăng ký ngoài đơn vị → 403; phiếu nhận xét thiếu mức độ → 400; học viên chỉ xem phiếu của mình.
+- Hỗ trợ PR-12: hàm chọn mẫu ISR-R (5% ngẫu nhiên + lệch > 2 độ lệch chuẩn) vì dữ liệu nằm trong phiếu chấm.
+
+### 6A.6. Định nghĩa "xong" chung cho mọi PR
+
+Ngoài mục 8: CI xanh (`lint`, `test`, `build`); có ảnh chụp màn hình trong mô tả PR; không còn `console.log` thừa; người kia đã duyệt; `docs/ai_log/log_<ten>.md` có dòng mới; nếu PR đổi hợp đồng, API hay quyền thì cập nhật luôn mục tương ứng trong `docs/KE_HOACH.md`.
 
 ---
 
@@ -507,7 +721,7 @@ Giai đoạn 1 khoảng 8,5 ngày (Lương) và 7,5 ngày (Dũng). Giai đoạn 
 
 Lý do giao Dũng: cả các điểm dưới đều nằm trên đường đi của phiếu chấm (bàn chấm → đồng bộ → khoá), Dũng là người viết và test luồng đó.
 
-Đã đối chiếu với tệp **schema v12** (41 bảng). Viết thành một tệp migration `database/migrations/013_khoa_phieu_cham.sql` chạy sau `database/schema_v12_sqlite.sql`, không sửa tay vào tệp v12.
+Đã đối chiếu với tệp **schema v12** (41 bảng). Viết thành một tệp migration `database/migrations/015_khoa_phieu_cham.sql` chạy sau `database/schema_v12_sqlite.sql`, không sửa tay vào tệp v12.
 
 | # | Hiện trạng trong v12 | Cách sửa | Test bắt buộc |
 |---|---|---|---|
@@ -616,7 +830,7 @@ Kèm theo: cập nhật `docs/CONTEXT.md` và ghi lại vào `docs/ai_log/log_du
 2. **Giao diện và phân quyền**: 9 màn theo bước, Tổng quan, Quản trị, `HoSo`, trang mặc định: lấy của bản này.
 3. **Quy trình Git**: nhánh ngắn `luong/…`, `dung/…`, PR nhỏ, duyệt chéo, gộp liên tục: lấy của bản này.
 4. **Phạm vi**: giai đoạn 1 làm đủ luồng sân tập + máy chủ rút gọn; giai đoạn 2 làm mã thật cho phúc tra, luyện tập, DSS/ISR, ẩn sau `day-du` để khớp câu chữ trong báo cáo.
-5. **Schema**: giữ v12, sửa bằng migration 013 (Dũng) và 014 (Lương).
+5. **Schema**: giữ v12, sửa bằng migration 015 (Dũng) và 014 (Lương).
 
 ### 10.3. Hai điều kế hoạch PWA cần thêm để chạy được trên máy tính bảng
 
@@ -627,6 +841,8 @@ Kèm theo: cập nhật `docs/CONTEXT.md` và ghi lại vào `docs/ai_log/log_du
 - **Dung lượng ảnh trong IndexedDB.** 450 ảnh phiếu mỗi đợt, nếu để ảnh gốc 3–4 MB thì gần 2 GB trên 4 máy. BC-1 nén ảnh về khoảng 1600 px, JPEG chất lượng 0,8 (khoảng 300 KB) trước khi băm SHA-256 và lưu; gọi `navigator.storage.persist()` để trình duyệt không tự xoá dữ liệu.
 
 ### 10.4. Prompt Antigravity (viết lại theo phương án kết hợp)
+
+Các prompt dưới đây là bản tổng; bản chi tiết theo từng PR nằm trong mục 6A.4 (Lương) và 6A.5 (Dũng), dùng bản đó khi làm từng PR. Prompt 0 và 1A đã dùng xong (code PR-00, 00b có trong `htttqs/luong_code/`).
 
 Commit file kế hoạch này vào repo tại `docs/KE_HOACH.md` ở bước 6.0, để prompt chỉ cần trỏ tới mục, không chép lại.
 
@@ -640,7 +856,7 @@ Commit file kế hoạch này vào repo tại `docs/KE_HOACH.md` ở bước 6.0
 > "Đọc `docs/KE_HOACH.md` mục 3.1 và đặc tả MC-1, MC-3, MC-4, MC-5, MC-0 ở mục 5. Mỗi màn một nút chính, nhãn tiếng Việt không hiện tên cột. API trong `server_modules` (m03_plan, m05_result_appeal, m07_dss_isr phần giám sát, m08_admin), giao diện trong `pages_server`. Mọi truy vấn qua `applyScope`. Test TH1 (trigger chặn sửa sau duyệt), TH2 (quét `MaKiemTra`), TH4 (lọc `MaDVPhamVi`)."
 
 **Prompt 2A (Dũng, PR-01, 03, 05)**
-> "Đọc `docs/KE_HOACH.md` mục 6.4, mục 7 và đặc tả MC-2, BC-2, BC-3. Làm migration 013 đúng SQL mục 7 kèm test; `desk_modules/m04_scoring` (MB02, `GET /api/desk/package/:maBan` đúng `contracts/goi-danh-muc`), `desk_modules/sync` (`POST /api/sync/batch` ghi cả lô trong một giao dịch theo thứ tự ở cuối mục 7, xung đột (SoKH, MaHV, LanKT) theo mục 7 điểm 3, tín hiệu bàn 60 giây cập nhật `BANCHAM`/`NHATKY_BAN`), `GET /api/minhchung/:maMC` kiểm lại `MaBamTep`, lệch trả 409 (TH3). Màn MC-2 trong `pages_server/danh-sach`. Chỉ sửa thư mục của Dũng."
+> "Đọc `docs/KE_HOACH.md` mục 6.4, mục 7 và đặc tả MC-2, BC-2, BC-3. Làm migration 015 đúng SQL mục 7 kèm test; `desk_modules/m04_scoring` (MB02, `GET /api/desk/package/:maBan` đúng `contracts/goi-danh-muc`), `desk_modules/sync` (`POST /api/sync/batch` ghi cả lô trong một giao dịch theo thứ tự ở cuối mục 7, xung đột (SoKH, MaHV, LanKT) theo mục 7 điểm 3, tín hiệu bàn 60 giây cập nhật `BANCHAM`/`NHATKY_BAN`), `GET /api/minhchung/:maMC` kiểm lại `MaBamTep`, lệch trả 409 (TH3). Màn MC-2 trong `pages_server/danh-sach`. Chỉ sửa thư mục của Dũng."
 
 **Prompt 2B (Dũng, PR-04, 05, 09)**
 > "Đọc `docs/KE_HOACH.md` đặc tả BC-0 đến BC-3 ở mục 5, mục 5A.1 phần bàn chấm và mục 10.3. Trong `frontend/src/pages_desk` và `frontend/public`: manifest + service worker, Dexie với `PHIEUCHAM`, `CT_PHIEUCHAM`, `MINHCHUNG`, `HANGDOI_DONGBO`, `GOI_DANHMUC`; đăng nhập giám khảo ngoại tuyến bằng Web Crypto PBKDF2 200.000 vòng; BC-1 nút điểm lớn, chặn 0 ≤ điểm ≤ DiemToiDa, nén ảnh rồi băm SHA-256; BC-2 tổ trưởng khác người chấm, đủ 7 điểm, có ảnh; BC-3 gửi lô, tự thử lại khi có mạng; ghi chú 'AI chấm: hướng phát triển, chưa tích hợp'. Thêm HTTPS tự ký và `start_ban_cham.bat` theo 10.3, script benchmark KB1–KB5."

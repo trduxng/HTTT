@@ -20,3 +20,22 @@ export function taoDbTam(ten: string): { db: Db; file: string; don: () => void }
     },
   };
 }
+
+import request from "supertest";
+import type { Express } from "express";
+
+import { datLaiGioiHan } from "../server_modules/m01_auth/router.js";
+import { MAT_KHAU_MAU } from "../seed/tai_khoan.js";
+
+const MK: Record<string, string> = {
+  troly_qh: MAT_KHAU_MAU.troLy, truongphong_dt: MAT_KHAU_MAU.troLy, quantri: MAT_KHAU_MAU.quanTri, bgd: MAT_KHAU_MAU.bgd,
+};
+/** Đăng nhập tài khoản mẫu, trả agent giữ cookie. */
+export async function dangNhapMau(app: Express, ten: string) {
+  datLaiGioiHan();
+  const mk = MK[ten] ?? (ten.startsWith("chihuy") ? MAT_KHAU_MAU.chiHuy : ten.startsWith("giamkhao") ? MAT_KHAU_MAU.giamKhao : ten.startsWith("totruong") ? MAT_KHAU_MAU.toTruong : MAT_KHAU_MAU.hocVien);
+  const agent = request.agent(app);
+  const r = await agent.post("/api/auth/login").send({ tenDangNhap: ten, matKhau: mk });
+  if (r.status !== 200) throw new Error(`Đăng nhập ${ten} lỗi ${r.status}`);
+  return agent;
+}
