@@ -199,7 +199,7 @@ describe("Phân quyền và phạm vi", () => {
 
   it("chỉ huy c3 cũng không tính điểm được; trợ lý qua được lớp quyền", async () => {
     expect((await (await dangNhap("chihuy_c3", MAT_KHAU_MAU.chiHuy)).agent.post("/api/ket-qua/tinh")).status).toBe(403);
-    expect((await (await dangNhap("troly_qh", MAT_KHAU_MAU.troLy)).agent.post("/api/ket-qua/tinh")).status).toBe(501);
+    expect((await (await dangNhap("troly_qh", MAT_KHAU_MAU.troLy)).agent.post("/api/ket-qua/tinh")).status).toBe(400); // qua lớp quyền, thiếu soKH
   });
 
   it("học viên gọi /api/ket-qua chỉ thấy dòng của mình", async () => {

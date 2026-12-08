@@ -24,7 +24,7 @@ function diemNgauNhien(rng: Rng, nen: number): number {
 }
 
 function xepLoai(diemTB: number): string {
-  for (const [ma, , tu, den] of XEP_LOAI) if (diemTB >= tu && (diemTB < den || (den === 10 && diemTB <= 10))) return ma;
+  for (const [ma, , tu, den] of XEP_LOAI) if (diemTB >= tu && diemTB < den) return ma;
   return "XL04";
 }
 

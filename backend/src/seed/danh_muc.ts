@@ -31,8 +31,9 @@ const LOI_MAU = [
 ] as const;
 
 export const XEP_LOAI = [
-  ["XL01", "Giỏi", 9, 10],
-  ["XL02", "Khá", 7, 9],
+  // DiemTu ≤ ĐTB < DiemDen; Giỏi đến 10,01 để ĐTB 10 vẫn rơi vào Giỏi.
+  ["XL01", "Giỏi", 8.5, 10.01],
+  ["XL02", "Khá", 7, 8.5],
   ["XL03", "Đạt", 5, 7],
   ["XL04", "Không đạt", 0, 5],
 ] as const;
