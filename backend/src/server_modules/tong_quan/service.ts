@@ -26,10 +26,17 @@ export function danhSachDot(db: Db): Dot[] {
   return db.prepare("SELECT SoKH, NamHoc, DotKT, TuNgay, DenNgay, HanPhucTra FROM KEHOACH ORDER BY TuNgay DESC").all() as Dot[];
 }
 
-/** Đợt mặc định: đợt chưa kết thúc gần nhất, nếu không có thì đợt mới nhất. */
+/**
+ * Đợt mặc định: đợt đang diễn ra bắt đầu muộn nhất (đợt vừa lập), nếu không có thì đợt sắp tới gần nhất,
+ * nếu không nữa thì đợt mới nhất.
+ */
 export function dotMacDinh(ds: Dot[], hom = todayIso()): Dot | undefined {
-  const conMo = ds.filter((d) => d.DenNgay >= hom).sort((a, b) => a.TuNgay.localeCompare(b.TuNgay));
-  return conMo[0] ?? ds[0];
+  const dangDien = ds
+    .filter((d) => d.TuNgay <= hom && d.DenNgay >= hom)
+    .sort((a, b) => b.TuNgay.localeCompare(a.TuNgay) || b.SoKH.localeCompare(a.SoKH));
+  if (dangDien[0]) return dangDien[0];
+  const sapToi = ds.filter((d) => d.TuNgay > hom).sort((a, b) => a.TuNgay.localeCompare(b.TuNgay));
+  return sapToi[0] ?? ds[0];
 }
 
 const n = (db: Db, sql: string, ...p: unknown[]) => ((db.prepare(sql).get(...p) as { n: number | null } | undefined)?.n ?? 0);

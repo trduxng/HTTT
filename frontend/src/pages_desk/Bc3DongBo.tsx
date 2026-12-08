@@ -2,14 +2,14 @@
  * BC-3: Đồng bộ lô phiếu đã xác nhận về máy chủ tiểu đoàn (chỉ Tổ trưởng bàn chấm).
  * - Hiển thị số phiếu chờ gửi, đã gửi, xung đột; lần đồng bộ cuối; đèn trạng thái mạng; nhật ký lô gần nhất.
  * - Chỉ gửi phiếu "Đã xác nhận" có DaDongBo = 0, đóng gói đúng contracts/lo-dong-bo.schema.json + maBam SHA-256.
- * - Mất mạng giữ nguyên hàng đợi, tự thử gửi lại khi có sự kiện online.
+ * - Mất mạng giữ nguyên hàng đợi; khi có mạng trở lại DeskApp tự gửi lô (xem dongBo.ts).
  * - Nút chính: "Gửi lô ngay". Nút phụ: "Xuất tệp lô ra USB" và "Nhập tệp lô từ USB".
  */
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from "react";
 
-import { canonicalJson, hmacSha256Hex, sha256Hex } from "./cryptoUtils";
 import { deskDb, type GoiDanhMucRecord, type HangDoiDongBoRecord, type PhieuChamRecord } from "./db";
-import type { KetQuaDongBo, LoDongBo, PhieuLo } from "./types";
+import { dongGoiLo, guiLo, laPhieuChoGui } from "./dongBo";
+import type { LoDongBo } from "./types";
 
 type Props = {
   goi: GoiDanhMucRecord;
@@ -25,7 +25,7 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
   const [loi, setLoi] = useState<string | null>(null);
 
   const phieuChoGui = useMemo(
-    () => phieuList.filter((p) => p.SoKH === goi.soKH && p.TrangThai === "Đã xác nhận" && p.DaDongBo === 0),
+    () => phieuList.filter((p) => laPhieuChoGui(p, goi.soKH)),
     [phieuList, goi.soKH],
   );
   const phieuDaGui = useMemo(
@@ -46,49 +46,7 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
     void taiNhatKy();
   }, [taiNhatKy]);
 
-  const dongGoiLo = useCallback(async (): Promise<LoDongBo | null> => {
-    if (phieuChoGui.length === 0) return null;
-    const phieuLo: PhieuLo[] = [];
-    for (const p of phieuChoGui) {
-      const [cts, mc] = await Promise.all([
-        deskDb.CT_PHIEUCHAM.where("SoPhieu").equals(p.SoPhieu).toArray(),
-        deskDb.MINHCHUNG.where("SoPhieu").equals(p.SoPhieu).first(),
-      ]);
-      if (cts.length !== 7 || !mc || !p.MaCBXacNhan || !p.ThoiDiemXacNhan || !p.MaKiemTra) {
-        continue;
-      }
-      phieuLo.push({
-        soPhieu: p.SoPhieu,
-        maHV: p.MaHV,
-        lanKT: p.LanKT,
-        maCB: p.MaCB,
-        maCBXacNhan: p.MaCBXacNhan,
-        thoiDiemXacNhan: p.ThoiDiemXacNhan,
-        maKiemTra: p.MaKiemTra,
-        chiTiet: cts.map((c) => ({ maDT: c.MaDT, diem: c.Diem, maLoi: c.MaLoi })),
-        minhChung: {
-          tenTep: mc.TenTep,
-          maBamTep: mc.MaBamTep,
-          duLieuBase64: mc.Base64,
-        },
-      });
-    }
-    if (phieuLo.length === 0) return null;
-
-    const guiLuc = new Date().toISOString();
-    const maLo = `LO-${goi.maBan}-${Date.now()}`;
-    const payload = {
-      maLo,
-      maBan: goi.maBan,
-      soKH: goi.soKH,
-      guiLuc,
-      phieu: phieuLo,
-    };
-    const maBam = await sha256Hex(canonicalJson(payload));
-    // Migration 018: máy chủ chỉ nhận lô có chữ ký HMAC bằng khoá của bàn (nhận qua gói danh mục).
-    const chuKy = goi.khoaKy ? await hmacSha256Hex(goi.khoaKy, maBam) : undefined;
-    return { ...payload, maBam, chuKy };
-  }, [phieuChoGui, goi.maBan, goi.soKH, goi.khoaKy]);
+  const dongGoiLoHienTai = useCallback(() => dongGoiLo(goi, phieuChoGui), [goi, phieuChoGui]);
 
   const guiLoLenMayChu = useCallback(
     async (lo: LoDongBo) => {
@@ -96,57 +54,14 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
       setLoi(null);
       setThongBao(null);
       try {
-        const res = await fetch("/api/sync/batch", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(lo),
-        });
-        const data = (await res.json().catch(() => ({}))) as KetQuaDongBo & { thongBao?: string };
-        if (!res.ok) {
-          throw new Error(data.thongBao || `Máy chủ từ chối lô (HTTP ${res.status})`);
-        }
-
-        await deskDb.transaction("rw", deskDb.PHIEUCHAM, deskDb.HANGDOI_DONGBO, async () => {
-          for (const sp of data.nhan ?? []) {
-            await deskDb.PHIEUCHAM.update(sp, { DaDongBo: 1 });
-          }
-          for (const sp of data.xungDot ?? []) {
-            await deskDb.PHIEUCHAM.update(sp, { TrangThai: "Xung đột", DaDongBo: 1 });
-          }
-          await deskDb.HANGDOI_DONGBO.put({
-            MaLo: lo.maLo,
-            MaBan: lo.maBan,
-            SoKH: lo.soKH,
-            GuiLuc: lo.guiLuc,
-            TrangThai: "Đã gửi",
-            SoPhieuList: lo.phieu.map((p) => p.soPhieu),
-            KetQua: {
-              nhan: data.nhan ?? [],
-              xungDot: data.xungDot ?? [],
-              tuChoi: data.tuChoi ?? [],
-            },
-          });
-        });
-
-        await Promise.all([onCapNhat(), taiNhatKy()]);
+        const data = await guiLo(lo);
         setThongBao(
           `Đồng bộ xong lô ${lo.maLo}: Nhận ${data.nhan?.length ?? 0}, Xung đột ${data.xungDot?.length ?? 0}, Từ chối ${data.tuChoi?.length ?? 0}.`,
         );
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "Mất kết nối máy chủ — phiếu vẫn giữ trong hàng đợi.";
-        await deskDb.HANGDOI_DONGBO.put({
-          MaLo: lo.maLo,
-          MaBan: lo.maBan,
-          SoKH: lo.soKH,
-          GuiLuc: lo.guiLuc,
-          TrangThai: "Lỗi",
-          SoPhieuList: lo.phieu.map((p) => p.soPhieu),
-          Loi: msg,
-        });
-        await taiNhatKy();
-        setLoi(msg);
+        setLoi(err instanceof Error ? err.message : "Mất kết nối máy chủ — phiếu vẫn giữ trong hàng đợi.");
       } finally {
+        await Promise.all([onCapNhat(), taiNhatKy()]);
         setDangGui(false);
       }
     },
@@ -155,31 +70,25 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
 
   const guiLoNgay = useCallback(async () => {
     if (!online) {
-      setLoi("Đang mất kết nối mạng. Hàng đợi được giữ nguyên và sẽ tự thử gửi lại khi có mạng.");
+      setLoi("Đang mất kết nối mạng. Hàng đợi được giữ nguyên và sẽ tự gửi khi có mạng trở lại.");
       return;
     }
-    const lo = await dongGoiLo();
+    const lo = await dongGoiLoHienTai();
     if (!lo) {
       setThongBao("Không có phiếu đã xác nhận nào đang chờ đồng bộ.");
       return;
     }
     await guiLoLenMayChu(lo);
-  }, [online, dongGoiLo, guiLoLenMayChu]);
+  }, [online, dongGoiLoHienTai, guiLoLenMayChu]);
 
-  // Tự thử gửi lại khi có mạng trở lại
+  // Việc tự gửi khi có mạng trở lại do DeskApp đảm nhiệm; ở đây chỉ làm mới nhật ký khi số phiếu chờ thay đổi.
   useEffect(() => {
-    if (online && phieuChoGui.length > 0 && !dangGui) {
-      // Chỉ tự động thử nếu trước đó từng có lô lỗi
-      const coLoiGanNhat = nhatKy[0]?.TrangThai === "Lỗi";
-      if (coLoiGanNhat) {
-        void guiLoNgay();
-      }
-    }
-  }, [online, phieuChoGui.length, dangGui, nhatKy, guiLoNgay]);
+    void taiNhatKy();
+  }, [phieuChoGui.length, taiNhatKy]);
 
   const xuatTepUsb = async () => {
     setLoi(null);
-    const lo = await dongGoiLo();
+    const lo = await dongGoiLoHienTai();
     if (!lo) {
       setLoi("Không có phiếu đã xác nhận nào chờ gửi để xuất ra USB.");
       return;

@@ -11,6 +11,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createApp } from "../app.js";
+import { ghiThayDoi, todayIso } from "../core/audit.js";
 import { sha256 } from "../core/crypto.js";
 import type { Db } from "../core/db.js";
 import { canonicalJson } from "../desk_modules/canonical.js";
@@ -19,6 +20,7 @@ import { seedDanhMuc } from "../seed/danh_muc.js";
 import { seedPhieuMau } from "../seed/phieu_mau.js";
 import { MAT_KHAU_MAU, seedTaiKhoan } from "../seed/tai_khoan.js";
 import { datLaiGioiHan } from "../server_modules/m01_auth/router.js";
+import { demChoDongBo } from "../server_modules/m05_result_appeal/service.js";
 import { taoDbTam } from "./helpers.js";
 
 const app = createApp();
@@ -137,6 +139,23 @@ describe("MC-1 và MC-4", () => {
     const r = await tl.post("/api/ket-qua/tinh").send({ soKH });
     expect(r.status).toBe(409);
     expect(r.body.maLoi).toBe("CHO_DONG_BO");
+  });
+
+  it("chỉ đếm phiếu chờ của bàn được phân công cho đợt, tín hiệu từ ngày bắt đầu đợt", () => {
+    const soKH = "KH2697";
+    const hom = todayIso();
+    db.prepare(
+      "INSERT INTO KEHOACH (SoKH, NgayLap, NamHoc, DotKT, TuNgay, DenNgay, HanPhucTra, MaCBLap) VALUES (?, ?, '2097-2098', 1, ?, ?, ?, 'CB001')",
+    ).run(soKH, hom, hom, hom, hom);
+    db.prepare("DELETE FROM NHATKY_BAN").run();
+    const tin = db.prepare("INSERT INTO NHATKY_BAN (MaBan, ThoiDiem, TrangThai, SoLuotChoDongBo) VALUES (?, ?, 'Trực tuyến', ?)");
+    tin.run("BAN03", `${hom} 00:00:01`, 5); // bàn không thuộc đợt
+    tin.run("BAN01", "2000-01-01 00:00:00", 9); // tín hiệu cũ trước đợt
+    expect(demChoDongBo(db, soKH)).toBe(0);
+    ghiThayDoi(db, "BANCHAM", `${soKH}:BAN01`, "PhanCong", null, JSON.stringify({ maBai: "BAI01" }), (db.prepare("SELECT MaND FROM NGUOIDUNG LIMIT 1").get() as { MaND: string }).MaND, "test");
+    expect(demChoDongBo(db, soKH)).toBe(0); // BAN01 chỉ có tín hiệu cũ
+    tin.run("BAN01", `${hom} 00:00:02`, 2);
+    expect(demChoDongBo(db, soKH)).toBe(2);
   });
 });
 

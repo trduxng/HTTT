@@ -88,9 +88,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { me } = useAuth();
   const coThanhBen = me?.maVT !== "VT01";
   return (
-    <div className="flex h-full">
+    <div className="khung-in flex h-full">
       {coThanhBen && (
-        <aside className="hidden w-60 shrink-0 flex-col bg-slate-900 text-slate-200 md:flex">
+        <aside className="khong-in hidden w-60 shrink-0 flex-col bg-slate-900 text-slate-200 md:flex">
           <div className="border-b border-slate-800 px-5 py-4">
             <div className="text-sm font-semibold text-white">HTTT Điều lệnh</div>
             <div className="text-xs text-slate-400">Máy chủ tiểu đoàn · Nhóm 24</div>
@@ -109,8 +109,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <DaiCanhBaoPhien />
-        <header className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-2">
+        <div className="khong-in">
+          <DaiCanhBaoPhien />
+        </div>
+        <header className="khong-in flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-2">
           <div className="text-sm text-slate-600">
             {coThanhBen ? (
               <nav className="flex gap-1 md:hidden">
@@ -126,7 +128,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <MenuNguoiDung />
         </header>
-        <main className="flex-1 overflow-y-auto p-5 md:p-6">{children}</main>
+        <main className="vung-in flex-1 overflow-y-auto p-5 md:p-6">{children}</main>
       </div>
       <ThongBaoNho />
     </div>
