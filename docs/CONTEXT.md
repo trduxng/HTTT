@@ -15,7 +15,9 @@ Tệp này là nguồn chuẩn cho tên bảng, tên cột và quyết định k
 
 - `database/schema_v12_sqlite.sql`: 41 bảng (25 nghiệp vụ + 8 kiểm soát + 8 ISR/DSS), 4 chỉ mục, 7 trigger. **Không sửa tay.**
 - `database/migrations/NNN_*.sql`: chạy theo thứ tự sau schema v12, phiên bản lưu ở `PRAGMA user_version` (không thêm bảng theo dõi để giữ đúng 41 bảng).
-  - `013_khoa_phieu_cham.sql` (Dũng, PR-01): sửa trigger khoá phiếu chấm, `UNIQUE(SoKH, MaHV, LanKT)`, chặn điểm vượt `DiemToiDa`, thêm *Ngoại tuyến* cho `BANCHAM`.
+  - `013_khoa_phieu_cham.sql` (Dũng, PR-01): sửa trigger khoá phiếu chấm, thêm `'Xung đột'` cho `PHIEUCHAM.TrangThai` và partial unique index `ux_phieucham_kh_hv_lan ON PHIEUCHAM(SoKH, MaHV, LanKT) WHERE TrangThai <> 'Xung đột'` (thay `idx_phieucham_sokh_mahv`, giữ đúng 41 bảng), chặn điểm vượt `DONGTAC.DiemToiDa`, thêm `'Ngoại tuyến'` cho `BANCHAM.TrangThai`.
+  - `PHIEUCHAM.DaDongBo`: mặc định `0` ở CSDL bàn chấm (IndexedDB/Dexie) để phiếu mới vào hàng đợi đồng bộ; ở máy chủ giữ mặc định `1` vì phiếu chỉ tới máy chủ qua lô đồng bộ.
+  - Thứ tự đồng bộ trên máy chủ (trong một giao dịch): ghi `PHIEUCHAM` với `TrangThai = 'Chưa xác nhận'`, ghi đủ `CT_PHIEUCHAM` và `MINHCHUNG`, sau đó mới `UPDATE` sang `'Đã xác nhận'`.
   - `014_hoso_nguoidung.sql` (Lương, PR-00): cột `NGUOIDUNG_VAITRO.HoSo`, `NGUOIDUNG.DoiMatKhauLuc`.
 - Dữ liệu mẫu: `backend/src/seed/` (chạy `npm run seed` trong `backend/`). Đặt trong `backend/` để dùng chung `node_modules` và `core/`.
 - Cán bộ Phòng Đào tạo và Khoa QSC không có đơn vị riêng trong `DONVI` (CHECK `CapDV` chỉ có Tiểu đoàn, Đại đội, Lớp), nên seed gắn `CANBO.MaDV = 'd1'`.
