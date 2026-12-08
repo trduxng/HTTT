@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from "react";
 
-import { canonicalJson, sha256Hex } from "./cryptoUtils";
+import { canonicalJson, hmacSha256Hex, sha256Hex } from "./cryptoUtils";
 import { deskDb, type GoiDanhMucRecord, type HangDoiDongBoRecord, type PhieuChamRecord } from "./db";
 import type { KetQuaDongBo, LoDongBo, PhieuLo } from "./types";
 
@@ -85,8 +85,10 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
       phieu: phieuLo,
     };
     const maBam = await sha256Hex(canonicalJson(payload));
-    return { ...payload, maBam };
-  }, [phieuChoGui, goi.maBan, goi.soKH]);
+    // Migration 018: máy chủ chỉ nhận lô có chữ ký HMAC bằng khoá của bàn (nhận qua gói danh mục).
+    const chuKy = goi.khoaKy ? await hmacSha256Hex(goi.khoaKy, maBam) : undefined;
+    return { ...payload, maBam, chuKy };
+  }, [phieuChoGui, goi.maBan, goi.soKH, goi.khoaKy]);
 
   const guiLoLenMayChu = useCallback(
     async (lo: LoDongBo) => {

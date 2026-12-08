@@ -198,7 +198,8 @@ export function phucTraRouter(): Router {
         return { maDT, lyDoDeNghi };
       });
 
-      const ngayNop = typeof body.ngayNop === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.ngayNop) ? body.ngayNop : todayIso();
+      // Ngày nộp luôn lấy theo đồng hồ máy chủ: nếu nhận từ yêu cầu, học viên tự ghi lùi ngày để vượt R1 (hạn phúc tra).
+      const ngayNop = todayIso();
       const xacNhanDonVi = typeof body.xacNhanDonVi === "string" && body.xacNhanDonVi.trim() ? body.xacNhanDonVi.trim() : "Đã xác nhận đại đội";
 
       // Kiểm tra bảng quyết định R1–R4
@@ -424,6 +425,18 @@ export function phucTraRouter(): Router {
         .prepare("SELECT MaDT, Diem FROM CT_PHIEUCHAM WHERE SoPhieu = ?")
         .all(pc.SoPhieu) as Array<{ MaDT: string; Diem: number }>;
       const diemCuMap = new Map(ctPhieuRows.map((x) => [x.MaDT, x.Diem]));
+      // Điểm đang có hiệu lực: đè bằng điểm sau phúc tra của các đơn khác đã "Điều chỉnh" trong cùng đợt.
+      // Thiếu bước này thì đơn sau tính lại ĐTB từ phiếu lần 1 và làm mất điều chỉnh của đơn trước.
+      const daDieuChinh = db
+        .prepare(
+          `SELECT ct.MaDT, ct.DiemMoi FROM CT_PHIEUTRALOI ct
+             JOIN PHIEUTRALOI ptl ON ptl.SoPTL = ct.SoPTL
+             JOIN DONPHUCTRA d ON d.SoDon = ptl.SoDon
+            WHERE d.SoKH = ? AND d.MaHV = ? AND d.SoDon <> ? AND ptl.KetLuan = 'Điều chỉnh'
+            ORDER BY ptl.NgayLap, ptl.SoPTL`,
+        )
+        .all(don.SoKH, don.MaHV, soDon) as Array<{ MaDT: string; DiemMoi: number }>;
+      for (const x of daDieuChinh) diemCuMap.set(x.MaDT, x.DiemMoi);
 
       const dsChamLai: Array<{ maDT: string; diemCu: number; diemMoi: number }> = [];
       for (const item of body.chiTiet) {

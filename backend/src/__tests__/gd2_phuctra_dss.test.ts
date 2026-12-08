@@ -77,16 +77,19 @@ describe("PR-10 (HTTT_PHAM_VI=day-du): Phúc tra R1–R4 & cập nhật KETQUA q
       const hv = await dangNhap(pc.MaHV, MAT_KHAU_MAU.hocVien);
 
       // R1: Nộp sau HanPhucTra -> Không xem xét + tự sinh PHIEUTRALOI
+      // Ngày nộp lấy theo máy chủ: đặt hạn phúc tra của đợt về quá khứ để thử R1, rồi mở lại hạn.
+      db.prepare("UPDATE KEHOACH SET HanPhucTra = '2026-05-26' WHERE SoKH = ?").run(pc.SoKH);
       const quaHan = await hv.post("/api/phuc-tra/don").send({
         soKH: pc.SoKH,
-        ngayNop: "2099-12-31",
+        ngayNop: "2026-01-01",
         chiTiet: [{ maDT: "DT01", lyDoDeNghi: "Đề nghị xem lại điểm" }],
       });
       expect(quaHan.status).toBe(201);
       expect(quaHan.body.trangThai).toBe("Không xem xét");
       expect(quaHan.body.soPTL).toBeTruthy();
 
-      // Hợp lệ R1–R4 (nộp đúng hạn HanPhucTra) -> Chờ phúc tra
+      // Hợp lệ R1–R4 (nộp trong hạn) -> Chờ phúc tra
+      db.prepare("UPDATE KEHOACH SET HanPhucTra = '2099-12-31' WHERE SoKH = ?").run(pc.SoKH);
       const hopLe = await hv.post("/api/phuc-tra/don").send({
         soKH: pc.SoKH,
         ngayNop: pc.HanPhucTra,

@@ -4,7 +4,7 @@
   "title": "Gói danh mục (máy chủ → bàn chấm)",
   "description": "Mục 6.4 kế hoạch. Dũng giữ, Lương duyệt. Không ai sửa một mình.",
   "type": "object",
-  "required": ["phienBan", "soKH", "maBan", "maBai", "giamKhao", "dongTac", "loi", "hocVien", "taoLuc", "maBam"],
+  "required": ["phienBan", "soKH", "maBan", "maBai", "giamKhao", "dongTac", "loi", "hocVien", "taoLuc", "khoaKy", "maBam"],
   "properties": {
     "phienBan": { "type": "string" },
     "soKH": { "type": "string" },
@@ -60,6 +60,7 @@
       }
     },
     "taoLuc": { "type": "string" },
+    "khoaKy": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Khoá ký HMAC-SHA256 riêng của bàn (migration 018), dùng ký lô đồng bộ và tín hiệu bàn" },
     "maBam": { "type": "string", "description": "SHA-256 của gói (trừ trường maBam)" }
   }
 }

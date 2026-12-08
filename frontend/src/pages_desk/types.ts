@@ -39,6 +39,8 @@ export type GoiDanhMuc = {
   loi: LoiGoi[];
   hocVien: HocVienGoi[];
   taoLuc: string;
+  /** Khoá ký HMAC riêng của bàn (migration 018); gói cũ không có thì phải xuất lại gói. */
+  khoaKy?: string;
   maBam: string;
 };
 
@@ -71,6 +73,8 @@ export type LoDongBo = {
   guiLuc: string;
   phieu: PhieuLo[];
   maBam: string;
+  /** HMAC-SHA256(khoaKy, maBam), migration 018. */
+  chuKy?: string;
 };
 
 export type KetQuaDongBo = {

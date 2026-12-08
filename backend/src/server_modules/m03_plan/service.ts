@@ -334,6 +334,15 @@ export function capNhatKeHoach(db: Db, nd: NguoiDungPhien, soKH: string, input: 
     .get(namHoc, input.dotKT, soKH) as { SoKH: string } | undefined;
   if (trungNamDot) throw new ApiError(409, "TRUNG_DOT", `Năm học ${namHoc} đã có đợt ${input.dotKT} (${trungNamDot.SoKH})`);
 
+  // Đợt đã có phiếu chấm: không đổi năm học, đợt, thời gian kiểm tra (chỉ còn được lùi hạn phúc tra).
+  const coPhieu = db.prepare("SELECT 1 FROM PHIEUCHAM WHERE SoKH = ? LIMIT 1").get(soKH);
+  if (
+    coPhieu &&
+    (namHoc !== cu.NamHoc || input.dotKT !== cu.DotKT || input.tuNgay !== cu.TuNgay || input.denNgay !== cu.DenNgay)
+  ) {
+    throw new ApiError(409, "DA_CO_PHIEU", "Đợt đã có phiếu chấm, chỉ được sửa hạn phúc tra");
+  }
+
   const ts = new Date().toISOString().replace("T", " ").slice(0, 19);
   db.transaction(() => {
     db.prepare(

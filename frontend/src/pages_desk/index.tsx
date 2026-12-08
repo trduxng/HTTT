@@ -14,6 +14,7 @@ import Bc3DongBo from "./Bc3DongBo";
 import { deskDb, type GoiDanhMucRecord, type PhieuChamRecord } from "./db";
 import { yeuCauLuuTruBenVung } from "./imageUtils";
 import type { GiamKhaoGoi } from "./types";
+import { hmacSha256Hex, noiDungTinHieu } from "./cryptoUtils";
 
 type TabBanCham = "cham-diem" | "xac-nhan" | "dong-bo";
 
@@ -75,20 +76,19 @@ export default function DeskApp() {
   // Heartbeat 60 giây khi đã mở bàn và trực tuyến
   useEffect(() => {
     if (!goi || !giamKhao || !online) return;
-    const guiHeartbeat = () => {
-      void fetch("/api/desk/heartbeat", {
+    const guiHeartbeat = async () => {
+      if (!goi.khoaKy) return; // Gói cũ chưa có khoá ký: máy chủ sẽ từ chối, cần xuất lại gói.
+      const b = { maBan: goi.maBan, trangThai: "Trực tuyến", soLuotChoDongBo: soChoDongBo, thoiDiem: new Date().toISOString() };
+      const chuKy = await hmacSha256Hex(goi.khoaKy, noiDungTinHieu(b));
+      await fetch("/api/desk/heartbeat", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          maBan: goi.maBan,
-          trangThai: "Trực tuyến",
-          soLuotChoDongBo: soChoDongBo,
-        }),
+        body: JSON.stringify({ ...b, chuKy }),
       }).catch(() => undefined);
     };
-    guiHeartbeat();
-    const timer = window.setInterval(guiHeartbeat, 60_000);
+    void guiHeartbeat().catch(() => undefined);
+    const timer = window.setInterval(() => void guiHeartbeat().catch(() => undefined), 60_000);
     return () => window.clearInterval(timer);
   }, [goi, giamKhao, online, soChoDongBo]);
 

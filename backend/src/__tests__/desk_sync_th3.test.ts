@@ -16,6 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { maKiemTraPhieu, sha256 } from "../core/crypto.js";
 import type { Db } from "../core/db.js";
+import { kyHex, layKhoaKy, noiDungTinHieu } from "../desk_modules/chu_ky.js";
 import { canonicalJson } from "../desk_modules/canonical.js";
 import { DOT_HIEN_TAI } from "../seed/danh_muc.js";
 import { seedAll } from "../seed/seed_data.js";
@@ -70,7 +71,11 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
     phieu: unknown[];
   }) {
     const maBam = sha256(canonicalJson(loKhongBam));
-    return { ...loKhongBam, maBam };
+    return { ...loKhongBam, maBam, chuKy: kyHex(layKhoaKy(db, loKhongBam.maBan, true)!, maBam) };
+  }
+
+  function tinHieu(b: { maBan: string; trangThai: string; soLuotChoDongBo: number }, thoiDiem = new Date().toISOString()) {
+    return { ...b, thoiDiem, chuKy: kyHex(layKhoaKy(db, b.maBan, true)!, noiDungTinHieu({ ...b, thoiDiem })) };
   }
 
   it("MC-2: Chỉ huy c3 chỉ thao tác đơn vị c3, bị chặn 403 khi mở c1; Trợ lý chốt được sau khi đủ quân số", async () => {
@@ -262,7 +267,7 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
     // 5. Heartbeat cập nhật BANCHAM và NHATKY_BAN
     const resHb = await request(app)
       .post("/api/desk/heartbeat")
-      .send({ maBan: "BAN04", trangThai: "Trực tuyến", soLuotChoDongBo: 3 });
+      .send(tinHieu({ maBan: "BAN04", trangThai: "Trực tuyến", soLuotChoDongBo: 3 }));
     expect(resHb.status).toBe(200);
     const ban4 = db.prepare("SELECT TrangThai FROM BANCHAM WHERE MaBan = 'BAN04'").get() as { TrangThai: string };
     expect(ban4.TrangThai).toBe("Trực tuyến");

@@ -12,6 +12,7 @@ import { Router } from "express";
 
 import { ghiThayDoi, ghiTruyCap, nowIso, todayIso } from "../../core/audit.js";
 import { mayTram, requireAuth, requireQuyen } from "../../core/auth.js";
+import { LECH_GIO_TOI_DA_MS, kiemChuKy, noiDungTinHieu } from "../chu_ky.js";
 import { BACKEND_DIR } from "../../core/config.js";
 import { maKiemTraPhieu, sha256 } from "../../core/crypto.js";
 import { getDb } from "../../core/db.js";
@@ -129,6 +130,8 @@ export function syncRouter(): Router {
       if (!okHash) {
         throw new ApiError(400, "SAI_MA_BAM", "Mã băm lô đồng bộ không khớp, dữ liệu có thể bị thay đổi");
       }
+      // Migration 018: lô phải mang chữ ký HMAC của bàn (khoá nhận qua gói danh mục) trên maBam.
+      kiemChuKy(db, body.maBan, gotHash, (body as { chuKy?: unknown }).chuKy);
 
       const ban = db
         .prepare("SELECT MaBan, MaBai FROM BANCHAM WHERE MaBan = ?")
@@ -397,12 +400,21 @@ export function syncRouter(): Router {
         maBan?: string;
         trangThai?: string;
         soLuotChoDongBo?: number;
+        thoiDiem?: string;
+        chuKy?: string;
       };
-      const maBan = body.maBan?.trim() ?? "";
-      if (!maBan) throw duLieuSai("Thiếu mã bàn chấm");
+      const maBan = typeof body.maBan === "string" ? body.maBan : "";
+      if (!maBan.trim()) throw duLieuSai("Thiếu mã bàn chấm");
 
       const ban = db.prepare("SELECT MaBan FROM BANCHAM WHERE MaBan = ?").get(maBan) as { MaBan: string } | undefined;
       if (!ban) throw khongTimThay(`bàn chấm ${maBan}`);
+
+      // Migration 018: tín hiệu phải có chữ ký của bàn và thời điểm lệch không quá 5 phút (chống phát lại).
+      const t = typeof body.thoiDiem === "string" ? Date.parse(body.thoiDiem) : NaN;
+      if (!Number.isFinite(t) || Math.abs(Date.now() - t) > LECH_GIO_TOI_DA_MS) {
+        throw new ApiError(401, "SAI_THOI_DIEM", "Tín hiệu bàn chấm thiếu thời điểm hoặc lệch giờ quá 5 phút");
+      }
+      kiemChuKy(db, maBan, noiDungTinHieu({ ...body, maBan, thoiDiem: body.thoiDiem! }), body.chuKy);
 
       const trangThai = body.trangThai && TRANG_THAI_BAN_HOP_LE.has(body.trangThai) ? body.trangThai : "Trực tuyến";
       const soCho =

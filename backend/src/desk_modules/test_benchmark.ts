@@ -17,6 +17,7 @@ import { initDb, setDb, type Db } from "../core/db.js";
 import { DOT_HIEN_TAI } from "../seed/danh_muc.js";
 import { seedAll } from "../seed/seed_data.js";
 import { MAT_KHAU_MAU } from "../seed/tai_khoan.js";
+import { kyHex, layKhoaKy } from "./chu_ky.js";
 import { canonicalJson } from "./canonical.js";
 
 type KetQuaKB = {
@@ -254,7 +255,7 @@ async function chayKB5VaTH3(db: Db, mcDir: string): Promise<KetQuaKB> {
       phieu,
     };
     const maBam = sha256(canonicalJson(payload));
-    const lo = { ...payload, maBam };
+    const lo = { ...payload, maBam, chuKy: kyHex(layKhoaKy(db, payload.maBan, true)!, maBam) };
 
     const t0 = performance.now();
     const res1 = await request(app).post("/api/sync/batch").send(lo);

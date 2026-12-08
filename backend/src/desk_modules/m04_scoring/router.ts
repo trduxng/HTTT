@@ -11,6 +11,7 @@ import { applyScope, mayTram, requireAuth, requireQuyen } from "../../core/auth.
 import { sha256 } from "../../core/crypto.js";
 import { getDb, type Db } from "../../core/db.js";
 import { duLieuSai, khongCoQuyen, khongTimThay } from "../../core/errors.js";
+import { layKhoaKy } from "../chu_ky.js";
 import { canonicalJson } from "../canonical.js";
 
 type TrangThaiDanhSach = "Chưa gửi" | "Chờ đối chiếu" | "Sai lệch" | "Trả lại" | "Đã chốt";
@@ -545,6 +546,8 @@ export function m04ScoringRouter(): Router {
           maDV: hv.MaDV,
         })),
         taoLuc: new Date().toISOString(),
+        // Migration 018: khoá ký HMAC riêng của bàn, dùng ký lô đồng bộ và tín hiệu bàn.
+        khoaKy: layKhoaKy(db, ban.MaBan, true)!,
       };
 
       const maBam = sha256(canonicalJson(payloadKhongMaBam));
