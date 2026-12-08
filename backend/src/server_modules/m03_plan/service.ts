@@ -6,7 +6,7 @@
  * - Ẩn phần chỉ thiết kế (LICHKIEMTRA, CHITIEU_HUANLUYEN) khi HTTT_PHAM_VI=thu-nghiem.
  */
 import { ghiThayDoi, todayIso } from "../../core/audit.js";
-import type { NguoiDungPhien } from "../../core/auth.js";
+import { parseThoiDiem, type NguoiDungPhien } from "../../core/auth.js";
 import { phamVi } from "../../core/config.js";
 import type { Db } from "../../core/db.js";
 import { ApiError, duLieuSai, khongTimThay } from "../../core/errors.js";
@@ -159,6 +159,56 @@ export function docPhanCongBan(db: Db, soKH: string): PhanCongBanView[] {
       tenToTruong: maCBToTruong ? (cbMap.get(maCBToTruong) ?? maCBToTruong) : null,
     };
   });
+}
+
+/**
+ * Các bàn chấm thực sự tham gia một đợt: bàn có phân công giám khảo trong lần lưu gần nhất (NHATKY_THAYDOI 'PhanCong'),
+ * hoặc đã có phiếu chấm của đợt. Bàn để trống giám khảo không tính.
+ */
+export function banCuaDot(db: Db, soKH: string): Set<string> {
+  const kq = new Set<string>();
+  const moiNhat = new Map<string, string | null>();
+  const rows = db
+    .prepare(
+      `SELECT KhoaBanGhi, GiaTriMoi FROM NHATKY_THAYDOI
+        WHERE TenBang = 'BANCHAM' AND TenTruong = 'PhanCong' AND KhoaBanGhi LIKE ? ORDER BY MaTD`,
+    )
+    .all(`${soKH}:%`) as Array<{ KhoaBanGhi: string; GiaTriMoi: string | null }>;
+  for (const r of rows) moiNhat.set(r.KhoaBanGhi.slice(soKH.length + 1), r.GiaTriMoi);
+  for (const [maBan, gt] of moiNhat) {
+    try {
+      if (gt && (JSON.parse(gt) as { maCBGiamKhao?: string | null }).maCBGiamKhao) kq.add(maBan);
+    } catch {
+      /* bỏ qua bản ghi hỏng */
+    }
+  }
+  for (const r of db.prepare("SELECT DISTINCT MaBan FROM PHIEUCHAM WHERE SoKH = ? AND MaBan IS NOT NULL").all(soKH) as Array<{ MaBan: string }>) {
+    kq.add(r.MaBan);
+  }
+  return kq;
+}
+
+/**
+ * Trạng thái hiệu lực các bàn của một đợt (dùng chung cho Tổng quan): bàn đang "Trực tuyến" mà quá 3 phút
+ * không có tín hiệu thì coi là "Mất kết nối" (cùng quy tắc với màn Giám sát bàn chấm).
+ */
+export function trangThaiBanCuaDot(db: Db, soKH: string, nowMs = Date.now()) {
+  const thamGia = banCuaDot(db, soKH);
+  const rows = db
+    .prepare(
+      `SELECT b.MaBan, b.TrangThai, b.LanDongBoCuoi,
+              (SELECT nk.ThoiDiem FROM NHATKY_BAN nk WHERE nk.MaBan = b.MaBan ORDER BY nk.ThoiDiem DESC LIMIT 1) AS TinHieuCuoi
+         FROM BANCHAM b ORDER BY b.MaBan`,
+    )
+    .all() as Array<{ MaBan: string; TrangThai: string; LanDongBoCuoi: string | null; TinHieuCuoi: string | null }>;
+  return rows
+    .filter((b) => thamGia.size === 0 || thamGia.has(b.MaBan))
+    .map((b) => {
+      const moc = b.TinHieuCuoi ?? b.LanDongBoCuoi;
+      const ms = moc ? parseThoiDiem(moc) : null;
+      const matKetNoi = b.TrangThai === "Trực tuyến" && ms !== null && nowMs - ms > 3 * 60_000;
+      return { ...b, TrangThai: matKetNoi ? "Mất kết nối" : b.TrangThai, MocTinHieu: moc };
+    });
 }
 
 function luuPhanCongBan(db: Db, soKH: string, ds: PhanCongBanInput[], maND: string): void {

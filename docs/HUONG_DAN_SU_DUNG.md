@@ -108,7 +108,7 @@ Hệ thống gồm **một ứng dụng thống nhất** với **hai chế độ
 3. *Dự phòng mất mạng toàn buổi:* Bấm **Xuất tệp lô ra USB**, mang sang máy chủ tiểu đoàn để nạp.
 
 ### Bước 5 — Giám sát bàn, Xử lý xung đột, Tính điểm & In `MB03` (`MC-3`, `MC-4`, Trợ lý)
-1. Vào **Giám sát bàn chấm** (`/giam-sat`): theo dõi 4 trạng thái bàn (*Trực tuyến*, *Ngoại tuyến*, *Mất kết nối*, *Hỏng*) và tiến độ từng đại đội `c1–c6`. Nếu hai bàn chấm trùng một học viên trong cùng đợt/lần, hệ thống giữ phiếu xác nhận sớm hơn và đưa phiếu sau vào bảng **Phiếu xung đột** để trợ lý xử lý trước khi tính điểm.
+1. Vào **Giám sát bàn chấm** (`/giam-sat`): theo dõi các bàn được phân công cho đợt (*Trực tuyến*, *Mất kết nối* sau 3 phút không có tín hiệu; *Ngoại tuyến*/*Hỏng* do quản trị đặt ở Danh mục → Bàn chấm và được giữ nguyên) và tiến độ từng đại đội `c1–c6`. Nếu hai bàn chấm trùng một học viên trong cùng đợt/lần, hệ thống giữ phiếu xác nhận sớm hơn và đưa phiếu sau vào bảng **Phiếu xung đột** để trợ lý xử lý trước khi tính điểm.
 2. Vào **Kết quả đợt** (`/ket-qua`):
    - Kiểm tra dải trạng thái (không còn phiếu xung đột).
    - Bấm nút chính theo đúng thứ tự: **Tính ĐTB & xếp loại** (trợ lý) → **Duyệt kết quả** (Trưởng phòng ĐT `truongphong_dt`) (khóa `KETQUA`, kích hoạt Trigger chặn sửa `TH1`) → **In MB03**.

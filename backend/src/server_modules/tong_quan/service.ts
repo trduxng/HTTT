@@ -7,6 +7,7 @@ import { applyScope, type NguoiDungPhien } from "../../core/auth.js";
 import { phamVi } from "../../core/config.js";
 import type { Db } from "../../core/db.js";
 import { khongTimThay } from "../../core/errors.js";
+import { trangThaiBanCuaDot } from "../m03_plan/service.js";
 
 export type BienThe = "troly" | "chihuy" | "bgd" | "khoa";
 export type TrangThaiBuoc = "xong" | "dang" | "chua";
@@ -93,7 +94,7 @@ export function tongQuan(db: Db, nd: NguoiDungPhien, soKHChon?: string) {
   ).get(soKH, ...sc.params) as { tong: number; dat: number | null; khongDat: number | null; choDuyet: number | null };
   const tyLeDat = kq.tong > 0 ? Math.round(((kq.dat ?? 0) / kq.tong) * 1000) / 10 : null;
 
-  const ban = db.prepare("SELECT MaBan, TrangThai, LanDongBoCuoi FROM BANCHAM ORDER BY MaBan").all() as Array<{ MaBan: string; TrangThai: string; LanDongBoCuoi: string | null }>;
+  const ban = trangThaiBanCuaDot(db, soKH);
   const banTrucTuyen = ban.filter((b) => b.TrangThai === "Trực tuyến").length;
 
   /* ---- Danh sách theo đại đội ---- */
@@ -171,7 +172,7 @@ export function tongQuan(db: Db, nd: NguoiDungPhien, soKHChon?: string) {
     }
     if (dotJson.dangDienRa || coPhieu) {
       for (const b of ban.filter((x) => x.TrangThai === "Mất kết nối" || x.TrangThai === "Hỏng")) {
-        viecCho.push({ noiDung: `${b.MaBan} ${b.TrangThai.toLowerCase()}${b.LanDongBoCuoi ? ` từ ${b.LanDongBoCuoi.slice(11, 16)}` : ""}`, mucDo: "do", duongDan: "/giam-sat" });
+        viecCho.push({ noiDung: `${b.MaBan} ${b.TrangThai.toLowerCase()}${b.MocTinHieu ? ` từ ${b.MocTinHieu.slice(11, 16)}` : ""}`, mucDo: "do", duongDan: "/giam-sat" });
       }
     }
     if (xungDot > 0) viecCho.push({ noiDung: `${xungDot} phiếu xung đột chờ xử lý`, mucDo: "do", duongDan: "/giam-sat" });
@@ -219,7 +220,15 @@ export function tongQuan(db: Db, nd: NguoiDungPhien, soKHChon?: string) {
     dot: dotJson,
     dsDot,
     buoc: bt === "bgd" ? [] : buoc,
-    viecTiepTheo: bt === "bgd" || !tiepTheo ? null : { nhan: tenViecTiepTheo(tiepTheo, dsTrangThai), duongDan: tiepTheo.duongDan ?? null },
+    // Việc tiếp theo chỉ gợi ý cho người làm việc đó: trợ lý, chỉ huy theo các bước; Trưởng phòng ĐT khi có kết quả chờ duyệt.
+    viecTiepTheo:
+      nd.hoSo === "TruongPhong"
+        ? (kq.choDuyet ?? 0) > 0
+          ? { nhan: `Duyệt ${kq.choDuyet} kết quả đợt ${soKH}`, duongDan: "/ket-qua" }
+          : null
+        : (nd.hoSo !== "TroLy" && bt !== "chihuy") || !tiepTheo
+          ? null
+          : { nhan: tenViecTiepTheo(tiepTheo, dsTrangThai), duongDan: tiepTheo.duongDan ?? null },
     chiSo,
     nhomTheo: theoLop ? "lop" : "dai-doi",
     tienDo,

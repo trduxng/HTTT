@@ -10,6 +10,7 @@ import { applyScope, type NguoiDungPhien } from "../../core/auth.js";
 import { maKiemTraKetQua } from "../../core/crypto.js";
 import type { Db } from "../../core/db.js";
 import { ApiError, duLieuSai, khongTimThay } from "../../core/errors.js";
+import { banCuaDot } from "../m03_plan/service.js";
 import { danhSachDot, dotMacDinh } from "../tong_quan/service.js";
 
 export type DongTacRef = {
@@ -309,21 +310,19 @@ export function demChoDongBo(db: Db, soKH: string): number {
   const dot = db.prepare("SELECT TuNgay, DenNgay FROM KEHOACH WHERE SoKH = ?").get(soKH) as { TuNgay: string; DenNgay: string } | undefined;
   const hom = todayIso();
   if (!dot || hom < dot.TuNgay || hom > dot.DenNgay) return chuaDB;
-  // Chỉ xét các bàn được phân công cho đợt này (theo nhật ký phân công hoặc đã có phiếu của đợt),
+  // Chỉ xét các bàn được phân công cho đợt này (có giám khảo, hoặc đã có phiếu của đợt),
   // và chỉ lấy tín hiệu gửi từ ngày bắt đầu đợt: bàn của đợt khác hoặc tín hiệu cũ không chặn việc tính điểm.
+  const dsBan = [...banCuaDot(db, soKH)];
+  if (dsBan.length === 0) return chuaDB;
   const banCho = (db
     .prepare(
       `SELECT COALESCE(SUM(nk.SoLuotChoDongBo), 0) n
          FROM NHATKY_BAN nk
         WHERE nk.ThoiDiem = (SELECT MAX(x.ThoiDiem) FROM NHATKY_BAN x WHERE x.MaBan = nk.MaBan)
-          AND substr(nk.ThoiDiem, 1, 10) >= @tu
-          AND nk.MaBan IN (
-                SELECT substr(KhoaBanGhi, length(@soKH) + 2) FROM NHATKY_THAYDOI
-                 WHERE TenBang = 'BANCHAM' AND TenTruong = 'PhanCong' AND KhoaBanGhi LIKE @soKH || ':%'
-                UNION
-                SELECT MaBan FROM PHIEUCHAM WHERE SoKH = @soKH AND MaBan IS NOT NULL)`,
+          AND substr(nk.ThoiDiem, 1, 10) >= ?
+          AND nk.MaBan IN (${dsBan.map(() => "?").join(",")})`,
     )
-    .get({ soKH, tu: dot.TuNgay }) as { n: number }).n;
+    .get(dot.TuNgay, ...dsBan) as { n: number }).n;
   return chuaDB + banCho;
 }
 

@@ -21,6 +21,7 @@ import { seedPhieuMau } from "../seed/phieu_mau.js";
 import { MAT_KHAU_MAU, seedTaiKhoan } from "../seed/tai_khoan.js";
 import { datLaiGioiHan } from "../server_modules/m01_auth/router.js";
 import { demChoDongBo } from "../server_modules/m05_result_appeal/service.js";
+import { duLieuGiamSat } from "../server_modules/m07_dss_isr/giam_sat.js";
 import { taoDbTam } from "./helpers.js";
 
 const app = createApp();
@@ -152,10 +153,23 @@ describe("MC-1 và MC-4", () => {
     tin.run("BAN03", `${hom} 00:00:01`, 5); // bàn không thuộc đợt
     tin.run("BAN01", "2000-01-01 00:00:00", 9); // tín hiệu cũ trước đợt
     expect(demChoDongBo(db, soKH)).toBe(0);
-    ghiThayDoi(db, "BANCHAM", `${soKH}:BAN01`, "PhanCong", null, JSON.stringify({ maBai: "BAI01" }), (db.prepare("SELECT MaND FROM NGUOIDUNG LIMIT 1").get() as { MaND: string }).MaND, "test");
+    ghiThayDoi(db, "BANCHAM", `${soKH}:BAN01`, "PhanCong", null, JSON.stringify({ maBan: "BAN01", maBai: "BAI01", maCBGiamKhao: "CB101", maCBToTruong: "CB201" }), (db.prepare("SELECT MaND FROM NGUOIDUNG LIMIT 1").get() as { MaND: string }).MaND, "test");
     expect(demChoDongBo(db, soKH)).toBe(0); // BAN01 chỉ có tín hiệu cũ
     tin.run("BAN01", `${hom} 00:00:02`, 2);
     expect(demChoDongBo(db, soKH)).toBe(2);
+  });
+
+  it("Giám sát chỉ hiện bàn của đợt; bàn quản trị đặt Hỏng không bị tín hiệu đổi lại", async () => {
+    const soKH = "KH2697"; // BAN01 đã được phân công ở test trên, BAN03 để trống
+    const gs = duLieuGiamSat(db, soKH);
+    expect(gs.banCham.map((b: { maBan: string }) => b.maBan)).toEqual(["BAN01"]);
+    db.prepare("UPDATE BANCHAM SET TrangThai = 'Hỏng' WHERE MaBan = 'BAN01'").run();
+    const khoa = layKhoaKy(db, "BAN01", true)!;
+    const b = { maBan: "BAN01", trangThai: "Trực tuyến", soLuotChoDongBo: 0, thoiDiem: new Date().toISOString() };
+    const r = await request(app).post("/api/desk/heartbeat").send({ ...b, chuKy: kyHex(khoa, noiDungTinHieu(b)) });
+    expect(r.status).toBe(200);
+    expect((db.prepare("SELECT TrangThai FROM BANCHAM WHERE MaBan = 'BAN01'").get() as { TrangThai: string }).TrangThai).toBe("Hỏng");
+    db.prepare("UPDATE BANCHAM SET TrangThai = 'Trực tuyến' WHERE MaBan = 'BAN01'").run();
   });
 });
 

@@ -368,7 +368,9 @@ export function syncRouter(): Router {
         }
 
         // Cập nhật trạng thái bàn chấm và nhật ký bàn.
-        db.prepare("UPDATE BANCHAM SET TrangThai = 'Trực tuyến', LanDongBoCuoi = ? WHERE MaBan = ?").run(
+        db.prepare(
+          "UPDATE BANCHAM SET TrangThai = CASE WHEN TrangThai IN ('Ngoại tuyến', 'Hỏng') THEN TrangThai ELSE 'Trực tuyến' END, LanDongBoCuoi = ? WHERE MaBan = ?",
+        ).run(
           thoiDiemDongBo,
           ban.MaBan,
         );
@@ -424,7 +426,8 @@ export function syncRouter(): Router {
       const ts = nowIso();
 
       db.transaction(() => {
-        db.prepare("UPDATE BANCHAM SET TrangThai = ? WHERE MaBan = ?").run(trangThai, maBan);
+        // Bàn quản trị đã đặt "Ngoại tuyến" (không dùng) hoặc "Hỏng" giữ nguyên trạng thái đó; chỉ ghi nhật ký tín hiệu.
+        db.prepare("UPDATE BANCHAM SET TrangThai = ? WHERE MaBan = ? AND TrangThai NOT IN ('Ngoại tuyến', 'Hỏng')").run(trangThai, maBan);
         db.prepare(
           "INSERT OR REPLACE INTO NHATKY_BAN (MaBan, ThoiDiem, TrangThai, SoLuotChoDongBo) VALUES (?,?,?,?)",
         ).run(maBan, ts, trangThai, soCho);

@@ -506,6 +506,12 @@ export default function KetQuaDot() {
             Sau khi duyệt đợt <strong>{data?.dot.soKH}</strong>, kết quả của{" "}
             <strong>{data?.thongKe.soKetQua ?? 0} học viên</strong> sẽ bị khoá và học viên có thể tự tra cứu. Bạn có chắc
             chắn muốn duyệt?
+            {(data?.thongKe.chuaCham ?? 0) > 0 && (
+              <span className="mt-2 block rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
+                Lưu ý: còn <strong>{data?.thongKe.chuaCham}</strong> học viên dự kiểm tra chưa có phiếu chấm. Họ sẽ không có
+                kết quả trong đợt này nếu duyệt bây giờ.
+              </span>
+            )}
           </p>
         }
         nhanXacNhan="Duyệt và khoá kết quả"
