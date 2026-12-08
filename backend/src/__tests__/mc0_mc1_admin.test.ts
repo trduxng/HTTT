@@ -16,7 +16,7 @@ import { maGiaDanh, maKiemTraKetQua, maKiemTraPhieu } from "../core/crypto.js";
 import type { Db } from "../core/db.js";
 import { seedDanhMuc } from "../seed/danh_muc.js";
 import { seedPhieuMau } from "../seed/phieu_mau.js";
-import { MAT_KHAU_MAU, seedTaiKhoan } from "../seed/tai_khoan.js";
+import { seedTaiKhoan } from "../seed/tai_khoan.js";
 import { datLaiGioiHan } from "../server_modules/m01_auth/router.js";
 import { taoDbTam } from "./helpers.js";
 
@@ -47,7 +47,7 @@ afterAll(() => {
 
 describe("PR-02 (MC-1): Đợt kiểm tra và phân công 4 bàn chấm", () => {
   it("Trợ lý lập đợt kiểm tra mới, phân công 4 bàn chấm, cập nhật và ghi NHATKY_THAYDOI", async () => {
-    const troLy = await dangNhap("troly_qh", MAT_KHAU_MAU.troLy);
+    const troLy = await dangNhap("troly", "troly");
 
     const ds0 = await troLy.get("/api/ke-hoach");
     expect(ds0.status).toBe(200);
@@ -110,7 +110,7 @@ describe("PR-02 (MC-1): Đợt kiểm tra và phân công 4 bàn chấm", () => 
   });
 
   it("Chặn người không có quyền KEHOACH.SUA khi tạo/sửa đợt", async () => {
-    const chiHuy = await dangNhap("chihuy_c1", MAT_KHAU_MAU.chiHuy);
+    const chiHuy = await dangNhap("chihuy_c1", "chihuy_c1");
     expect((await chiHuy.get("/api/ke-hoach")).status).toBe(200);
     expect(
       (
@@ -129,7 +129,7 @@ describe("PR-02 (MC-1): Đợt kiểm tra và phân công 4 bàn chấm", () => 
 
 describe("PR-08 (MC-0 Thẻ 1): Danh mục và che ngày sinh HOCVIEN theo vai trò", () => {
   it("Chỉ huy c1 chỉ thấy học viên c1 và ngày sinh bị che /**/YYYY; Quản trị thấy ngày sinh giải mã", async () => {
-    const chiHuy = await dangNhap("chihuy_c1", MAT_KHAU_MAU.chiHuy);
+    const chiHuy = await dangNhap("chihuy_c1", "chihuy_c1");
     const resCH = await chiHuy.get("/api/danh-muc/hoc-vien");
     expect(resCH.status).toBe(200);
     expect(resCH.body.danhSach.length).toBe(73); // quân số c1
@@ -139,7 +139,7 @@ describe("PR-08 (MC-0 Thẻ 1): Danh mục và che ngày sinh HOCVIEN theo vai t
       expect(hv.ngaySinh).toMatch(/^\/\*\*\/\d{4}$/);
     }
 
-    const quanTri = await dangNhap("quantri", MAT_KHAU_MAU.quanTri);
+    const quanTri = await dangNhap("quantri", "quantri");
     const resQT = await quanTri.get("/api/danh-muc/hoc-vien?q=HV0001");
     expect(resQT.status).toBe(200);
     expect(resQT.body.danhSach[0].daCheNgaySinh).toBe(false);
@@ -147,10 +147,10 @@ describe("PR-08 (MC-0 Thẻ 1): Danh mục và che ngày sinh HOCVIEN theo vai t
   });
 
   it("Quản trị thêm học viên mới sinh NgaySinhMaHoa AES-256-GCM và MaGiaDanh HMAC; Trợ lý bị chặn 403", async () => {
-    const troLy = await dangNhap("troly_qh", MAT_KHAU_MAU.troLy);
+    const troLy = await dangNhap("troly", "troly");
     expect((await troLy.post("/api/danh-muc/hoc-vien").send({ maHV: "HV9999" })).status).toBe(403);
 
-    const quanTri = await dangNhap("quantri", MAT_KHAU_MAU.quanTri);
+    const quanTri = await dangNhap("quantri", "quantri");
     const tao = await quanTri.post("/api/danh-muc/hoc-vien").send({
       maHV: "HV9001",
       hoDem: "Nguyễn Minh",
@@ -177,7 +177,7 @@ describe("PR-08 (MC-0 Thẻ 1): Danh mục và che ngày sinh HOCVIEN theo vai t
 
 describe("PR-08 (MC-0 Thẻ 2 & 3): Tài khoản, nhật ký, chuỗi băm, sao lưu, TH2 toàn vẹn", () => {
   it("Mở khoá tài khoản, đặt lại mật khẩu (cập nhật DoiMatKhauLuc, cắt phiên cũ) và kiểm tra chuỗi MaBamChuoi", async () => {
-    const quanTri = await dangNhap("quantri", MAT_KHAU_MAU.quanTri);
+    const quanTri = await dangNhap("quantri", "quantri");
 
     // Tạo tài khoản mới
     const tao = await quanTri.post("/api/quan-tri/nguoi-dung").send({
@@ -223,7 +223,7 @@ describe("PR-08 (MC-0 Thẻ 2 & 3): Tài khoản, nhật ký, chuỗi băm, sao 
   });
 
   it("TH2: Sửa ngầm điểm trực tiếp trong SQLite -> quét toàn vẹn phát hiện lệch MaKiemTra trên PHIEUCHAM và KETQUA", async () => {
-    const quanTri = await dangNhap("quantri", MAT_KHAU_MAU.quanTri);
+    const quanTri = await dangNhap("quantri", "quantri");
 
     // Trước khi sửa ngầm: toàn vẹn 100%
     const truoc = await quanTri.post("/api/quan-tri/quet-toan-ven");
@@ -287,7 +287,7 @@ describe("PR-08 (MC-0 Thẻ 2 & 3): Tài khoản, nhật ký, chuỗi băm, sao 
   });
 
   it("Sao lưu SQLite và dọn ảnh minh chứng quá hạn lưu trữ", async () => {
-    const quanTri = await dangNhap("quantri", MAT_KHAU_MAU.quanTri);
+    const quanTri = await dangNhap("quantri", "quantri");
 
     // Sao lưu
     const sl = await quanTri.post("/api/quan-tri/sao-luu");

@@ -30,6 +30,6 @@ if (isMain) {
   const hv = (db.prepare("SELECT COUNT(*) AS n FROM HOCVIEN").get() as { n: number }).n;
   const nd = (db.prepare("SELECT COUNT(*) AS n FROM NGUOIDUNG").get() as { n: number }).n;
   console.log(`Xong sau ${((Date.now() - t0) / 1000).toFixed(1)} giây: ${demBang(db)} bảng, ${hv} học viên, ${nd} tài khoản.`);
-  console.log("Tài khoản mẫu: troly_qh / TroLy@2026, truongphong_dt / TruongPhong@2026, quantri / QuanTri@2026, bgd / BanGiamDoc@2026, chihuy_c3 / ChiHuy@2026, giamkhao01 / GiamKhao@2026, totruong01 / ToTruong@2026, HV0001 / HocVien@2026");
+  console.log("Tài khoản mẫu (mật khẩu = tên đăng nhập): troly, truongphong, quantri, bgd, chihuy_c1…c6, giamkhao01…08, totruong01…04, HV0001…HV0450");
   db.close();
 }

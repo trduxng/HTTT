@@ -20,7 +20,6 @@ import { kyHex, layKhoaKy, noiDungTinHieu } from "../desk_modules/chu_ky.js";
 import { canonicalJson } from "../desk_modules/canonical.js";
 import { DOT_HIEN_TAI } from "../seed/danh_muc.js";
 import { seedAll } from "../seed/seed_data.js";
-import { MAT_KHAU_MAU } from "../seed/tai_khoan.js";
 import { taoDbTam } from "./helpers.js";
 
 describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
@@ -79,8 +78,8 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
   }
 
   it("MC-2: Chỉ huy c3 chỉ thao tác đơn vị c3, bị chặn 403 khi mở c1; Trợ lý chốt được sau khi đủ quân số", async () => {
-    const cookieC3 = await dangNhap("chihuy_c3", MAT_KHAU_MAU.chiHuy);
-    const cookieTL = await dangNhap("troly_qh", MAT_KHAU_MAU.troLy);
+    const cookieC3 = await dangNhap("chihuy_c3", "chihuy_c3");
+    const cookieTL = await dangNhap("troly", "troly");
 
     // Chỉ huy c3 xem tổng hợp chỉ thấy c3
     const thC3 = await request(app).get(`/api/danh-sach?soKH=${DOT_HIEN_TAI}`).set("Cookie", cookieC3);
@@ -117,7 +116,7 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
   });
 
   it("GET /api/desk/package/:maBan đúng hợp đồng goi-danh-muc.schema.json và tuyệt đối không lộ ngày sinh", async () => {
-    const cookieTL = await dangNhap("troly_qh", MAT_KHAU_MAU.troLy);
+    const cookieTL = await dangNhap("troly", "troly");
     const res = await request(app)
       .get(`/api/desk/package/BAN01?soKH=${DOT_HIEN_TAI}`)
       .set("Cookie", cookieTL);
@@ -154,7 +153,7 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
   });
 
   it("POST /api/sync/batch: đồng bộ thành công, idempotent gửi lặp, xung đột 2 bàn và TH3 tráo byte ảnh -> 409", async () => {
-    const cookieTL = await dangNhap("troly_qh", MAT_KHAU_MAU.troLy);
+    const cookieTL = await dangNhap("troly", "troly");
 
     // Chọn 1 học viên của c6 chưa có phiếu trong KH2601
     const hvC6 = db

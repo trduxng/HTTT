@@ -9,7 +9,7 @@ import { createApp } from "../app.js";
 import type { Db } from "../core/db.js";
 import { seedDanhMuc } from "../seed/danh_muc.js";
 import { seedPhieuMau } from "../seed/phieu_mau.js";
-import { MAT_KHAU_MAU, seedTaiKhoan } from "../seed/tai_khoan.js";
+import { seedTaiKhoan } from "../seed/tai_khoan.js";
 import { datLaiGioiHan } from "../server_modules/m01_auth/router.js";
 import { taoDbTam } from "./helpers.js";
 
@@ -25,13 +25,13 @@ async function dangNhap(tenDangNhap: string, matKhau: string) {
   return agent;
 }
 const TK: Record<string, [string, string]> = {
-  troLy: ["troly_qh", MAT_KHAU_MAU.troLy],
-  truongPhong: ["truongphong_dt", MAT_KHAU_MAU.truongPhong],
-  quanTri: ["quantri", MAT_KHAU_MAU.quanTri],
-  bgd: ["bgd", MAT_KHAU_MAU.bgd],
-  chiHuy: ["chihuy_c1", MAT_KHAU_MAU.chiHuy],
-  giamKhao: ["giamkhao01", MAT_KHAU_MAU.giamKhao],
-  toTruong: ["totruong01", MAT_KHAU_MAU.toTruong],
+  troLy: ["troly", "troly"],
+  truongPhong: ["truongphong", "truongphong"],
+  quanTri: ["quantri", "quantri"],
+  bgd: ["bgd", "bgd"],
+  chiHuy: ["chihuy_c1", "chihuy_c1"],
+  giamKhao: ["giamkhao01", "giamkhao01"],
+  toTruong: ["totruong01", "totruong01"],
 };
 const vao = (k: keyof typeof TK) => dangNhap(...TK[k]);
 
@@ -102,7 +102,7 @@ describe("Ma trận quyền theo hồ sơ", () => {
 
   it("migration 019: CSDL cũ có hồ sơ TruongPhong và đủ quyền mới", () => {
     const hs = db.prepare(
-      "SELECT nv.HoSo FROM NGUOIDUNG_VAITRO nv JOIN NGUOIDUNG n ON n.MaND = nv.MaND WHERE n.TenDangNhap = 'truongphong_dt'",
+      "SELECT nv.HoSo FROM NGUOIDUNG_VAITRO nv JOIN NGUOIDUNG n ON n.MaND = nv.MaND WHERE n.TenDangNhap = 'truongphong'",
     ).get() as { HoSo: string };
     expect(hs.HoSo).toBe("TruongPhong");
     const q = db.prepare("SELECT COUNT(*) n FROM VAITRO_QUYEN WHERE MaVT = 'VT03' AND MaQuyen IN ('KETQUA.DUYET','DSS.XULY','DSS.DOICHUNG','DANHSACH.XEM','BANCHAM.XEM','PHUCTRA.XEM')").get() as { n: number };

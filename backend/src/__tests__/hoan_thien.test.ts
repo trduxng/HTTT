@@ -21,7 +21,6 @@ import { kyHex, layKhoaKy } from "../desk_modules/chu_ky.js";
 import { DOT_HIEN_TAI } from "../seed/danh_muc.js";
 import { DOT_TRUOC } from "../seed/phieu_mau.js";
 import { seedAll } from "../seed/seed_data.js";
-import { MAT_KHAU_MAU } from "../seed/tai_khoan.js";
 
 describe("Hoàn thiện hệ thống (phục hồi DB, ký nhận MC-5, maMC MC-6, đồng bộ vắng & phúc tra L2)", () => {
   let tmpDir: string;
@@ -67,8 +66,8 @@ describe("Hoàn thiện hệ thống (phục hồi DB, ký nhận MC-5, maMC MC-
   }
 
   it("MC-5 & MC-6: Học viên ký nhận kết quả, nộp đơn phúc tra, MC-6 trả kèm maMC (ảnh minh chứng seed)", async () => {
-    const cookieHV = await dangNhap("HV0001", MAT_KHAU_MAU.hocVien);
-    const cookieTL = await dangNhap("troly_qh", MAT_KHAU_MAU.troLy);
+    const cookieHV = await dangNhap("HV0001", "HV0001");
+    const cookieTL = await dangNhap("troly", "troly");
 
     // Chưa ký nhận
     const truoc = await request(app).get(`/api/ket-qua/cua-toi?soKH=${DOT_TRUOC}`).set("Cookie", cookieHV);
@@ -172,7 +171,7 @@ describe("Hoàn thiện hệ thống (phục hồi DB, ký nhận MC-5, maMC MC-
   });
 
   it("MC-0: Tạo sao lưu, tải tệp .db, chặn path traversal và phục hồi CSDL SQLite", async () => {
-    const cookieQT = await dangNhap("quantri", MAT_KHAU_MAU.quanTri);
+    const cookieQT = await dangNhap("quantri", "quantri");
 
     const sl = await request(app).post("/api/quan-tri/sao-luu").set("Cookie", cookieQT);
     expect(sl.status).toBe(201);

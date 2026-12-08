@@ -5,7 +5,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { datLaiGioiHan } from "../server_modules/m01_auth/router.js";
 import { seedAll } from "../seed/seed_data.js";
-import { MAT_KHAU_MAU } from "../seed/tai_khoan.js";
 import { dotMacDinh } from "../server_modules/tong_quan/service.js";
 import { taoDbTam } from "./helpers.js";
 
@@ -25,7 +24,7 @@ async function tq(ten: string, mk: string, soKH?: string) {
 
 describe("Tổng quan", () => {
   it("trợ lý: thanh 5 bước, chỉ số toàn tiểu đoàn, việc chờ đúng dữ liệu mẫu", async () => {
-    const r = await tq("troly_qh", MAT_KHAU_MAU.troLy, "KH2601");
+    const r = await tq("troly", "troly", "KH2601");
     expect(r.status).toBe(200);
     const b = r.body;
     expect(b.bienThe).toBe("troly");
@@ -44,13 +43,13 @@ describe("Tổng quan", () => {
   });
 
   it("quản trị có thêm khối Hệ thống", async () => {
-    const b = (await tq("quantri", MAT_KHAU_MAU.quanTri)).body;
+    const b = (await tq("quantri", "quantri")).body;
     expect(b.heThong).toMatchObject({ taiKhoanKhoa: 0 });
     expect(typeof b.heThong.dangNhapThatBai24h).toBe("number");
   });
 
   it("chỉ huy c3 không thấy số của c1 (phạm vi qua applyScope)", async () => {
-    const b = (await tq("chihuy_c3", MAT_KHAU_MAU.chiHuy, "KH2601")).body;
+    const b = (await tq("chihuy_c3", "chihuy_c3", "KH2601")).body;
     expect(b.bienThe).toBe("chihuy");
     expect(b.chiSo.quanSo).toBe(76);
     expect(b.chiSo.daCham).toBe(38);
@@ -59,17 +58,17 @@ describe("Tổng quan", () => {
     expect(JSON.stringify(b)).not.toMatch(/"c1/);
     expect(b.buoc.map((x: { ten: string }) => x.ten)).toEqual(["Lập danh sách", "Chấm", "Kết quả"]);
     expect(b.heThong).toBeUndefined();
-    const truoc = (await tq("chihuy_c3", MAT_KHAU_MAU.chiHuy, "KH2502")).body;
+    const truoc = (await tq("chihuy_c3", "chihuy_c3", "KH2502")).body;
     expect(truoc.xepLoai.map((x: { ma: string }) => x.ma)).toEqual(["c3-1", "c3-2", "c3-3"]);
   });
 
   it("chỉ huy c4 thấy việc chờ danh sách sai lệch của mình", async () => {
-    const b = (await tq("chihuy_c4", MAT_KHAU_MAU.chiHuy, "KH2601")).body;
+    const b = (await tq("chihuy_c4", "chihuy_c4", "KH2601")).body;
     expect(b.viecCho[0].noiDung).toMatch(/thiếu 2 học viên/);
   });
 
   it("Ban Giám đốc: không có thanh bước và việc chờ; có tỷ lệ đạt khi đợt đã tính điểm", async () => {
-    const b = (await tq("bgd", MAT_KHAU_MAU.bgd, "KH2502")).body;
+    const b = (await tq("bgd", "bgd", "KH2502")).body;
     expect(b.bienThe).toBe("bgd");
     expect(b.buoc).toEqual([]);
     expect(b.viecCho).toEqual([]);
@@ -79,16 +78,16 @@ describe("Tổng quan", () => {
   });
 
   it("Khoa QSC: chỉ trả lịch chấm của tôi", async () => {
-    const b = (await tq("giamkhao01", MAT_KHAU_MAU.giamKhao, "KH2601")).body;
+    const b = (await tq("giamkhao01", "giamkhao01", "KH2601")).body;
     expect(b.bienThe).toBe("khoa");
     expect(b.chiSo).toBeUndefined();
     expect(b.lichCham).toEqual([expect.objectContaining({ maBan: "BAN01", vaiTro: "Giám khảo" })]);
-    const tt = (await tq("totruong01", MAT_KHAU_MAU.toTruong, "KH2601")).body;
+    const tt = (await tq("totruong01", "totruong01", "KH2601")).body;
     expect(tt.lichCham[0]).toMatchObject({ maBan: "BAN01", vaiTro: "Tổ trưởng" });
   });
 
   it("học viên không có quyền Tổng quan (403)", async () => {
-    expect((await tq("HV0001", MAT_KHAU_MAU.hocVien)).status).toBe(403);
+    expect((await tq("HV0001", "HV0001")).status).toBe(403);
   });
 
   it("đợt mặc định là đợt chưa kết thúc gần nhất", () => {
@@ -101,7 +100,7 @@ describe("Tổng quan", () => {
   });
 
   it("đợt không tồn tại trả 404", async () => {
-    expect((await tq("troly_qh", MAT_KHAU_MAU.troLy, "KH9999")).status).toBe(404);
+    expect((await tq("troly", "troly", "KH9999")).status).toBe(404);
   });
 });
 
@@ -109,7 +108,7 @@ describe("Kết quả của tôi (MC-5)", () => {
   it("học viên thấy kết quả đã duyệt của mình với 7 động tác; không truyền được mã người khác", async () => {
     datLaiGioiHan();
     const agent = request.agent(app);
-    await agent.post("/api/auth/login").send({ tenDangNhap: "HV0002", matKhau: MAT_KHAU_MAU.hocVien }).expect(200);
+    await agent.post("/api/auth/login").send({ tenDangNhap: "HV0002", matKhau: "HV0002" }).expect(200);
     const r = await agent.get("/api/ket-qua/cua-toi?maHV=HV0001");
     expect(r.status).toBe(200);
     expect(r.body.hocVien.maHV).toBe("HV0002");
@@ -120,7 +119,7 @@ describe("Kết quả của tôi (MC-5)", () => {
   it("cán bộ không dùng được trang của học viên", async () => {
     datLaiGioiHan();
     const agent = request.agent(app);
-    await agent.post("/api/auth/login").send({ tenDangNhap: "troly_qh", matKhau: MAT_KHAU_MAU.troLy }).expect(200);
+    await agent.post("/api/auth/login").send({ tenDangNhap: "troly", matKhau: "troly" }).expect(200);
     expect((await agent.get("/api/ket-qua/cua-toi")).status).toBe(403);
   });
 });
