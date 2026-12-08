@@ -25,6 +25,7 @@ function taoSoPhieu(soKH: string, maBan: string, maHV: string, lanKT: number): s
 }
 
 export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Props) {
+  const [lanKT, setLanKT] = useState<1 | 2>(1);
   const [tuKhoa, setTuKhoa] = useState("");
   const [chiChuaCham, setChiChuaCham] = useState(true);
   const [maHVChon, setMaHVChon] = useState<string>(goi.hocVien[0]?.maHV ?? "");
@@ -43,10 +44,10 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
   const phieuTheoHV = useMemo(() => {
     const m = new Map<string, PhieuChamRecord>();
     for (const p of phieuList) {
-      if (p.SoKH === goi.soKH) m.set(p.MaHV, p);
+      if (p.SoKH === goi.soKH && p.LanKT === lanKT) m.set(p.MaHV, p);
     }
     return m;
-  }, [phieuList, goi.soKH]);
+  }, [phieuList, goi.soKH, lanKT]);
 
   const hvLoc = useMemo(() => {
     const q = tuKhoa.trim().toLowerCase();
@@ -187,13 +188,13 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
     setCanhBao(null);
     setThongBao(null);
     try {
-      const soPhieu = phieuHienTai?.SoPhieu ?? taoSoPhieu(goi.soKH, goi.maBan, hvHienTai.maHV, 1);
+      const soPhieu = phieuHienTai?.SoPhieu ?? taoSoPhieu(goi.soKH, goi.maBan, hvHienTai.maHV, lanKT);
       const ngayCham = new Date().toISOString().slice(0, 10);
       const record = taoPhieuMacDinh({
         SoPhieu: soPhieu,
         SoKH: goi.soKH,
         MaHV: hvHienTai.maHV,
-        LanKT: 1,
+        LanKT: lanKT,
         MaCB: giamKhao.maCB,
         MaBai: goi.maBai,
         NgayCham: ngayCham,
@@ -248,12 +249,12 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
       setCanhBao("Vui lòng nhập lý do vắng");
       return;
     }
-    const soPhieu = phieuHienTai?.SoPhieu ?? taoSoPhieu(goi.soKH, goi.maBan, hvHienTai.maHV, 1);
+    const soPhieu = phieuHienTai?.SoPhieu ?? taoSoPhieu(goi.soKH, goi.maBan, hvHienTai.maHV, lanKT);
     const record = taoPhieuMacDinh({
       SoPhieu: soPhieu,
       SoKH: goi.soKH,
       MaHV: hvHienTai.maHV,
-      LanKT: 1,
+      LanKT: lanKT,
       MaCB: giamKhao.maCB,
       MaBai: goi.maBai,
       NgayCham: new Date().toISOString().slice(0, 10),
@@ -349,6 +350,29 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
           </div>
         ) : (
           <>
+            {/* Chế độ chấm: Chính thức (Lần 1) / Chấm lại phúc tra (Lần 2) */}
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 p-2">
+              <span className="px-2 text-sm font-bold text-slate-800">Chế độ chấm:</span>
+              <button
+                type="button"
+                onClick={() => setLanKT(1)}
+                className={`min-h-[40px] rounded-md px-3 text-sm font-bold ${
+                  lanKT === 1 ? "bg-blue-800 text-white" : "border border-slate-400 bg-white text-slate-900"
+                }`}
+              >
+                Chính thức (Lần 1)
+              </button>
+              <button
+                type="button"
+                onClick={() => setLanKT(2)}
+                className={`min-h-[40px] rounded-md px-3 text-sm font-bold ${
+                  lanKT === 2 ? "bg-amber-700 text-white" : "border border-slate-400 bg-white text-slate-900"
+                }`}
+              >
+                Chấm lại phúc tra (Lần 2)
+              </button>
+            </div>
+
             {/* Đầu phiếu: ảnh thẻ + họ tên + mã HV + đơn vị cỡ chữ lớn */}
             <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-slate-200 pb-4">
               <div className="flex items-center gap-4">
