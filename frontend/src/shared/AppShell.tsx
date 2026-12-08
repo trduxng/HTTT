@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 
-import { TEN_HO_SO, useAuth, useScope } from "./auth";
+import { TEN_HO_SO, useAuth } from "./auth";
 import { DoiMatKhau } from "./DoiMatKhau";
 
 function DaiCanhBaoPhien() {
@@ -41,7 +41,6 @@ function ThongBaoNho() {
 
 function MenuNguoiDung() {
   const { me, dangXuat } = useAuth();
-  const scope = useScope();
   const [mo, setMo] = useState(false);
   const [doiMK, setDoiMK] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -51,18 +50,15 @@ function MenuNguoiDung() {
     return () => document.removeEventListener("mousedown", f);
   }, []);
   if (!me) return null;
-  const hoSo = TEN_HO_SO[me.hoSo] ? ` · ${TEN_HO_SO[me.hoSo]}` : "";
+  // Chỉ hiện tên vai trò đang đăng nhập (không ghép bộ phận, phạm vi).
+  const tenVaiTro = TEN_HO_SO[me.hoSo] || (me.maVT === "VT01" ? "Học viên" : me.maVT === "VT02" ? "Giám khảo" : me.tenVT);
   return (
     <div className="relative" ref={ref}>
       <button onClick={() => setMo(!mo)} className="flex items-center gap-3 rounded-md px-3 py-1.5 text-left hover:bg-slate-100" aria-haspopup="menu" aria-expanded={mo}>
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-800 text-sm font-semibold text-white">{me.hoTen.split(" ").pop()?.[0] ?? "?"}</span>
         <span className="hidden sm:block">
           <span className="block text-sm font-medium text-slate-900">{me.hoTen}</span>
-          <span className="block text-xs text-slate-600">
-            {me.tenVT}
-            {hoSo}
-            {scope.nhan && ` · ${scope.nhan}`}
-          </span>
+          <span className="block text-xs text-slate-600">{tenVaiTro}</span>
         </span>
         <span aria-hidden className="text-slate-500">▾</span>
       </button>
