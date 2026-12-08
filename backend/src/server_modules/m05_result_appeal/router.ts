@@ -1,29 +1,39 @@
 /**
- * M05 Kết quả (khung PR-00): đọc KETQUA qua applyScope. Tính điểm, duyệt, in MB03 làm ở PR-07.
+ * M05 Kết quả (PR-07: MC-4 MB03 & MC-5 Kết quả của tôi).
+ * Mọi truy vấn đi qua applyScope (TH4).
  */
 import { Router } from "express";
 
-import { applyScope, requireAuth, requireQuyen } from "../../core/auth.js";
+import { requireAuth, requireQuyen } from "../../core/auth.js";
 import { getDb } from "../../core/db.js";
 import { ApiError } from "../../core/errors.js";
+import { bangKetQuaDot, danhSachKetQua, duyetKetQuaDot, tinhKetQuaDot } from "./service.js";
 
 export function m05KetQua(): Router {
   const r = Router();
 
-  r.get("/ket-qua", requireAuth, requireQuyen("KETQUA.XEM"), (req, res) => {
-    const nd = req.nd!;
-    const soKH = typeof req.query.soKH === "string" ? req.query.soKH : null;
-    const sc = applyScope(nd, { maDV: "hv.MaDV", maHV: "kq.MaHV" }, "KETQUA.XEM");
-    const rows = getDb()
-      .prepare(
-        `SELECT kq.SoKH AS soKH, kq.MaHV AS maHV, hv.HoDem || ' ' || hv.Ten AS hoTen, hv.MaDV AS maDV,
-                kq.DiemTB AS diemTB, xl.TenXL AS xepLoai, kq.TrangThaiDuyet AS trangThaiDuyet
-           FROM KETQUA kq JOIN HOCVIEN hv ON hv.MaHV = kq.MaHV JOIN XEPLOAI xl ON xl.MaXL = kq.MaXL
-          WHERE ${sc.where} ${soKH ? "AND kq.SoKH = ?" : ""}
-          ORDER BY kq.SoKH DESC, kq.MaHV`,
-      )
-      .all(...sc.params, ...(soKH ? [soKH] : []));
-    res.json(rows);
+  /** Danh sách kết quả dạng mảng (kèm 7 cột điểm, soPhieu, maMC; lọc theo applyScope). */
+  r.get("/ket-qua", requireAuth, requireQuyen("KETQUA.XEM"), (req, res, next) => {
+    try {
+      const soKH = typeof req.query.soKH === "string" && req.query.soKH.trim() ? req.query.soKH.trim() : null;
+      const maDV = typeof req.query.maDV === "string" && req.query.maDV.trim() ? req.query.maDV.trim() : null;
+      const q = typeof req.query.q === "string" && req.query.q.trim() ? req.query.q.trim() : null;
+      res.json(danhSachKetQua(getDb(), req.nd!, { soKH, maDV, q }));
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  /** Dữ liệu đầy đủ cho màn MC-4 (dải trạng thái, danh sách đợt, đơn vị, 7 động tác, bảng kết quả). */
+  r.get("/ket-qua/bang", requireAuth, requireQuyen("KETQUA.XEM"), (req, res, next) => {
+    try {
+      const soKH = typeof req.query.soKH === "string" && req.query.soKH.trim() ? req.query.soKH.trim() : null;
+      const maDV = typeof req.query.maDV === "string" && req.query.maDV.trim() ? req.query.maDV.trim() : null;
+      const q = typeof req.query.q === "string" && req.query.q.trim() ? req.query.q.trim() : null;
+      res.json(bangKetQuaDot(getDb(), req.nd!, { soKH, maDV, q }));
+    } catch (e) {
+      next(e);
+    }
   });
 
   /** MC-5 Kết quả của tôi: mã học viên lấy từ phiên, không nhận từ tham số. */
@@ -66,8 +76,22 @@ export function m05KetQua(): Router {
     res.json({ hocVien: hv, dsDot, ketQua: { ...kq, dongTac } });
   });
 
-  r.post("/ket-qua/tinh", requireAuth, requireQuyen("KETQUA.TINH"), (_req, _res, next) => {
-    next(new ApiError(501, "CHUA_LAM", "Tính ĐTB và xếp loại làm ở PR-07"));
+  r.post("/ket-qua/tinh", requireAuth, requireQuyen("KETQUA.TINH"), (req, res, next) => {
+    try {
+      const soKH = typeof req.body?.soKH === "string" ? req.body.soKH : "";
+      res.json(tinhKetQuaDot(getDb(), req.nd!, soKH));
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  r.post("/ket-qua/duyet", requireAuth, requireQuyen("KETQUA.TINH"), (req, res, next) => {
+    try {
+      const soKH = typeof req.body?.soKH === "string" ? req.body.soKH : "";
+      res.json(duyetKetQuaDot(getDb(), req.nd!, soKH));
+    } catch (e) {
+      next(e);
+    }
   });
 
   return r;

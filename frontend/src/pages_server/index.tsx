@@ -11,6 +11,8 @@ import ChuaLam from "./ChuaLam";
 import DangNhap from "./DangNhap";
 import DanhSach from "./danh-sach";
 import DotKiemTra from "./dot-kiem-tra";
+import GiamSatBanCham from "./giam-sat";
+import KetQuaDot from "./ket-qua";
 import KetQuaCuaToi from "./ket-qua-cua-toi";
 import QuanTri from "./quan-tri";
 import TongQuan from "./tong-quan";
@@ -19,8 +21,8 @@ const MAN: Record<string, ReactNode> = {
   "/tong-quan": <TongQuan />,
   "/dot-kiem-tra": <DotKiemTra />,
   "/danh-sach": <DanhSach />,
-  "/giam-sat": <ChuaLam tieuDe="Giám sát bàn chấm" maBaoCao="ISR-S" pr="PR-06" nguoi="Lương" />,
-  "/ket-qua": <ChuaLam tieuDe="Kết quả đợt" maBaoCao="MH04 · MB03" pr="PR-07" nguoi="Lương" />,
+  "/giam-sat": <GiamSatBanCham />,
+  "/ket-qua": <KetQuaDot />,
   "/ket-qua-cua-toi": <KetQuaCuaToi />,
   "/phuc-tra": <ChuaLam tieuDe="Xét đơn phúc tra" maBaoCao="MH02" pr="PR-10" nguoi="Lương" />,
   "/luyen-tap": <ChuaLam tieuDe="Luyện tập" maBaoCao="MB06 · MB07" pr="PR-11" nguoi="Dũng" />,
