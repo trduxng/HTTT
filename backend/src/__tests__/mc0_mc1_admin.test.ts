@@ -300,7 +300,9 @@ describe("PR-08 (MC-0 Thẻ 2 & 3): Tài khoản, nhật ký, chuỗi băm, sao 
     expect(dsSL.body.danhSach.some((x: { tenTep: string }) => x.tenTep === sl.body.tenTep)).toBe(true);
 
     // Dọn minh chứng hết hạn
-    const phieus = db.prepare("SELECT SoPhieu FROM PHIEUCHAM LIMIT 2").all() as Array<{ SoPhieu: string }>;
+    const phieus = db
+      .prepare("SELECT SoPhieu FROM PHIEUCHAM WHERE NOT EXISTS (SELECT 1 FROM MINHCHUNG m WHERE m.SoPhieu = PHIEUCHAM.SoPhieu) LIMIT 2")
+      .all() as Array<{ SoPhieu: string }>;
     const tepHetHan = path.join(os.tmpdir(), `mc-hethan-${Date.now()}.jpg`);
     fs.writeFileSync(tepHetHan, "fake-image-data");
 
@@ -319,7 +321,8 @@ describe("PR-08 (MC-0 Thẻ 2 & 3): Tài khoản, nhật ký, chuỗi băm, sao 
     expect(donKQ.body.soTepDaXoa).toBe(1);
     expect(fs.existsSync(tepHetHan)).toBe(false);
 
-    const conLai = db.prepare("SELECT MaMC FROM MINHCHUNG").all() as Array<{ MaMC: string }>;
-    expect(conLai.map((x) => x.MaMC)).toEqual(["MC_CONHAN"]);
+    const conLai = (db.prepare("SELECT MaMC FROM MINHCHUNG").all() as Array<{ MaMC: string }>).map((x) => x.MaMC);
+    expect(conLai).toContain("MC_CONHAN");
+    expect(conLai).not.toContain("MC_HETHAN");
   });
 });

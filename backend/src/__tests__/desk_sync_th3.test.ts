@@ -208,7 +208,7 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
     // 2. Gửi lô hợp lệ -> nhận 1 phiếu
     const res1 = await request(app).post("/api/sync/batch").send(lo1);
     expect(res1.status).toBe(200);
-    expect(res1.body).toEqual({ nhan: [soPhieu1], xungDot: [], tuChoi: [] });
+    expect(res1.body).toEqual({ nhan: [soPhieu1], xungDot: [], tuChoi: [], vangDaCapNhat: [] });
 
     // Kiểm tra MaKiemTra được máy chủ tính lại bằng MUOI_TOAN_VEN và TrangThai = 'Đã xác nhận'
     const pcRow = db
@@ -229,7 +229,7 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
     // 3. Idempotent: gửi lặp cùng lô không tạo bản trùng
     const resLap = await request(app).post("/api/sync/batch").send(lo1);
     expect(resLap.status).toBe(200);
-    expect(resLap.body).toEqual({ nhan: [soPhieu1], xungDot: [], tuChoi: [] });
+    expect(resLap.body).toEqual({ nhan: [soPhieu1], xungDot: [], tuChoi: [], vangDaCapNhat: [] });
     const countPC = (db.prepare("SELECT COUNT(*) AS n FROM PHIEUCHAM WHERE SoPhieu = ?").get(soPhieu1) as { n: number }).n;
     expect(countPC).toBe(1);
 
@@ -260,7 +260,7 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
     });
     const resXD = await request(app).post("/api/sync/batch").send(lo2);
     expect(resXD.status).toBe(200);
-    expect(resXD.body).toEqual({ nhan: [], xungDot: [soPhieu2], tuChoi: [] });
+    expect(resXD.body).toEqual({ nhan: [], xungDot: [soPhieu2], tuChoi: [], vangDaCapNhat: [] });
     const pc2 = db.prepare("SELECT TrangThai FROM PHIEUCHAM WHERE SoPhieu = ?").get(soPhieu2) as { TrangThai: string };
     expect(pc2.TrangThai).toBe("Xung đột");
 

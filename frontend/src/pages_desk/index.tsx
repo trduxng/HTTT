@@ -71,7 +71,10 @@ export default function DeskApp() {
     [phieuList],
   );
   const soChoDongBo = useMemo(
-    () => phieuList.filter((p) => p.TrangThai === "Đã xác nhận" && p.DaDongBo === 0).length,
+    () =>
+      phieuList.filter(
+        (p) => (p.TrangThai === "Đã xác nhận" || p.TrangThai === "Vắng có lý do") && p.DaDongBo === 0,
+      ).length,
     [phieuList],
   );
 

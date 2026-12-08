@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from "react";
 
 import { deskDb, type GoiDanhMucRecord, type HangDoiDongBoRecord, type PhieuChamRecord } from "./db";
-import { dongGoiLo, guiLo, laPhieuChoGui } from "./dongBo";
+import { dongGoiLo, guiLo, laChoGui, laVangChoGui } from "./dongBo";
 import type { LoDongBo } from "./types";
 
 type Props = {
@@ -25,11 +25,15 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
   const [loi, setLoi] = useState<string | null>(null);
 
   const phieuChoGui = useMemo(
-    () => phieuList.filter((p) => laPhieuChoGui(p, goi.soKH)),
+    () => phieuList.filter((p) => laChoGui(p, goi.soKH)),
     [phieuList, goi.soKH],
   );
+  const soVangChoGui = useMemo(() => phieuChoGui.filter((p) => laVangChoGui(p, goi.soKH)).length, [phieuChoGui, goi.soKH]);
   const phieuDaGui = useMemo(
-    () => phieuList.filter((p) => p.SoKH === goi.soKH && p.TrangThai === "Đã xác nhận" && p.DaDongBo === 1),
+    () =>
+      phieuList.filter(
+        (p) => p.SoKH === goi.soKH && (p.TrangThai === "Đã xác nhận" || p.TrangThai === "Vắng có lý do") && p.DaDongBo === 1,
+      ),
     [phieuList, goi.soKH],
   );
   const phieuXungDot = useMemo(
@@ -56,7 +60,7 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
       try {
         const data = await guiLo(lo);
         setThongBao(
-          `Đồng bộ xong lô ${lo.maLo}: Nhận ${data.nhan?.length ?? 0}, Xung đột ${data.xungDot?.length ?? 0}, Từ chối ${data.tuChoi?.length ?? 0}.`,
+          `Đồng bộ xong lô ${lo.maLo}: Nhận ${data.nhan?.length ?? 0}, Vắng bù ${data.vangDaCapNhat?.length ?? 0}, Xung đột ${data.xungDot?.length ?? 0}, Từ chối ${data.tuChoi?.length ?? 0}.`,
         );
       } catch (err) {
         setLoi(err instanceof Error ? err.message : "Mất kết nối máy chủ — phiếu vẫn giữ trong hàng đợi.");
@@ -102,7 +106,7 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    setThongBao(`Đã xuất tệp lô ${lo.maLo}.json (${lo.phieu.length} phiếu) ra USB.`);
+    setThongBao(`Đã xuất tệp lô ${lo.maLo}.json (${lo.phieu.length} phiếu${lo.vangCoLyDo?.length ? `, ${lo.vangCoLyDo.length} vắng` : ""}) ra USB.`);
   };
 
   const nhapTepUsb = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -114,7 +118,7 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
     try {
       const text = await file.text();
       const lo = JSON.parse(text) as LoDongBo;
-      if (!lo.maLo || !lo.maBan || !lo.soKH || !Array.isArray(lo.phieu) || !lo.maBam) {
+      if (!lo.maLo || !lo.maBan || !lo.soKH || !Array.isArray(lo.phieu) || !lo.maBam || !lo.chuKy) {
         throw new Error("Tệp USB không đúng cấu trúc lô đồng bộ.");
       }
       await guiLoLenMayChu(lo);
@@ -132,6 +136,7 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
         <div className="rounded-xl border-2 border-amber-500 bg-amber-50 p-4">
           <div className="text-base font-semibold text-amber-950">Chờ gửi</div>
           <div className="mt-1 text-3xl font-bold tabular-nums text-amber-900">{phieuChoGui.length}</div>
+          {soVangChoGui > 0 && <div className="mt-1 text-xs font-semibold text-amber-900">Gồm {soVangChoGui} vắng có lý do</div>}
         </div>
         <div className="rounded-xl border-2 border-green-600 bg-green-50 p-4">
           <div className="text-base font-semibold text-green-950">Đã gửi</div>

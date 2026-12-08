@@ -6,10 +6,21 @@
  * Ghi PHIEUCHAM ở trạng thái 'Chưa xác nhận', ghi đủ CT_PHIEUCHAM rồi mới chuyển 'Đã xác nhận'
  * (đúng thứ tự mục 7 kế hoạch, chạy được cả sau migration 013).
  */
-import { maKiemTraKetQua, maKiemTraPhieu } from "../core/crypto.js";
+import fs from "node:fs";
+import path from "node:path";
+
+import { BACKEND_DIR } from "../core/config.js";
+import { maKiemTraKetQua, maKiemTraPhieu, sha256 } from "../core/crypto.js";
 import type { Db } from "../core/db.js";
 import { DAI_DOI, DONG_TAC, DOT_HIEN_TAI, XEP_LOAI } from "./danh_muc.js";
 import { taoRng, type Rng } from "./rng.js";
+
+// Ảnh PNG 1x1 tối giản hợp lệ làm minh chứng mẫu cho 10 phiếu đầu mỗi đợt khi seed trên đĩa thật.
+const ANH_MAU_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=",
+  "base64",
+);
+const BAM_ANH_MAU = sha256(ANH_MAU_PNG);
 
 export const DOT_TRUOC = "KH2502";
 
@@ -46,7 +57,13 @@ export function seedPhieuMau(db: Db): { phieu: number; ketQua: number } {
      VALUES (?,?,?,1,?,?,?,'Chưa xác nhận',?,1,?,?)`,
   );
   const insCTPC = db.prepare("INSERT INTO CT_PHIEUCHAM (SoPhieu, MaDT, Diem, MaLoi) VALUES (?,?,?,?)");
+  const insMC = db.prepare(
+    "INSERT INTO MINHCHUNG (MaMC, SoPhieu, DuongDan, ThoiDiemGhi, MaBamTep, MaKhoa, HanLuuTru) VALUES (?,?,?,?,?,?,?)",
+  );
   const xacNhan = db.prepare("UPDATE PHIEUCHAM SET TrangThai = 'Đã xác nhận', MaCBXacNhan = ?, ThoiDiemXacNhan = ?, MaKiemTra = ? WHERE SoPhieu = ?");
+  const luuAnhDia = Boolean(db.name && db.name !== ":memory:");
+  const mcRoot = process.env.HTTT_MINHCHUNG_DIR ?? path.join(BACKEND_DIR, "data", "minhchung");
+  const demMCDot: Record<string, number> = {};
   let soPhieu = 0;
 
   const cham = (soKH: string, hv: HV, maBan: string, ngay: string, gio: string, nen: number): number[] => {
@@ -60,6 +77,14 @@ export function seedPhieuMau(db: Db): { phieu: number; ketQua: number } {
       const d = diem[i]!;
       insCTPC.run(sp, maDT, d, d < 7 ? `L${i + 1}${rng.int(1, 4)}` : null);
     });
+    if (luuAnhDia && (demMCDot[soKH] ?? 0) < 10) {
+      demMCDot[soKH] = (demMCDot[soKH] ?? 0) + 1;
+      const tenTep = `${sp}_phieu_mau.png`;
+      const dirDot = path.join(mcRoot, soKH);
+      fs.mkdirSync(dirDot, { recursive: true });
+      fs.writeFileSync(path.join(dirDot, tenTep), ANH_MAU_PNG);
+      insMC.run(`MC-${sp}`, sp, path.posix.join("minhchung", soKH, tenTep), `${ngay} ${gio}`, BAM_ANH_MAU, "SHA256-LOCAL", "2027-12-31");
+    }
     const mkt = maKiemTraPhieu(sp, soKH, hv.MaHV, 1, DONG_TAC.map(([maDT], i) => [maDT, diem[i]!]), "Đã xác nhận");
     xacNhan.run(tt, `${ngay} ${gio}`, mkt, sp);
     return diem;

@@ -4,9 +4,11 @@
  */
 import { Router } from "express";
 
-import { requireAuth, requireQuyen } from "../../core/auth.js";
+import { ghiThayDoi, ghiTruyCap, nowIso } from "../../core/audit.js";
+import { mayTram, requireAuth, requireQuyen } from "../../core/auth.js";
+import { phamVi } from "../../core/config.js";
 import { getDb } from "../../core/db.js";
-import { ApiError } from "../../core/errors.js";
+import { ApiError, duLieuSai, khongTimThay } from "../../core/errors.js";
 import { phucTraRouter } from "./phuc_tra.js";
 import { bangKetQuaDot, danhSachKetQua, duyetKetQuaDot, tinhKetQuaDot } from "./service.js";
 
@@ -74,8 +76,77 @@ export function m05KetQua(): Router {
            LEFT JOIN LOIDONGTAC l ON l.MaLoi = ct.MaLoi ORDER BY dt.ThuTu`,
       )
       .all(ketQua.soPhieu);
+    const kyNhanRow = db
+      .prepare(
+        `SELECT ThoiDiem FROM NHATKY_TRUYCAP
+          WHERE MaND = ? AND HanhDong = ? AND KetQua = 'Thành công'
+          ORDER BY MaNK DESC LIMIT 1`,
+      )
+      .get(nd.maND, `KY_NHAN_KQ_${soKH}`) as { ThoiDiem: string } | undefined;
+
+    const phucTra =
+      phamVi() === "day-du"
+        ? db
+            .prepare(
+              `SELECT d.SoDon AS soDon, d.NgayNop AS ngayNop, d.TrangThai AS trangThai, d.LyDoKhongXet AS lyDoKhongXet,
+                      ptl.SoPTL AS soPTL, ptl.NgayLap AS ngayLapPTL, ptl.KetLuan AS ketLuan
+                 FROM DONPHUCTRA d
+                 LEFT JOIN PHIEUTRALOI ptl ON ptl.SoDon = d.SoDon
+                WHERE d.SoKH = ? AND d.MaHV = ?
+                ORDER BY d.NgayNop DESC, d.SoDon DESC`,
+            )
+            .all(soKH, nd.maHV)
+        : [];
+
     const { soPhieu: _bo, ...kq } = ketQua;
-    res.json({ hocVien: hv, dsDot, ketQua: { ...kq, dongTac } });
+    res.json({
+      hocVien: hv,
+      dsDot,
+      ketQua: {
+        ...kq,
+        dongTac,
+        daKyNhan: !!kyNhanRow,
+        thoiDiemKyNhan: kyNhanRow?.ThoiDiem ?? null,
+        phucTra,
+      },
+    });
+  });
+
+  /** MC-5: Học viên xác nhận ký nhận kết quả kiểm tra đã duyệt. */
+  r.post("/ket-qua/cua-toi/ky-nhan", requireAuth, requireQuyen("KETQUA.XEM"), (req, res, next) => {
+    try {
+      const nd = req.nd!;
+      if (!nd.maHV) throw new ApiError(403, "KHONG_CO_QUYEN", "Chỉ tài khoản học viên được ký nhận kết quả");
+      const soKH = typeof req.body?.soKH === "string" ? req.body.soKH.trim() : "";
+      if (!soKH) throw duLieuSai("Thiếu số kế hoạch đợt kiểm tra");
+
+      const db = getDb();
+      const kq = db
+        .prepare("SELECT TrangThaiDuyet FROM KETQUA WHERE SoKH = ? AND MaHV = ?")
+        .get(soKH, nd.maHV) as { TrangThaiDuyet: string } | undefined;
+      if (!kq || kq.TrangThaiDuyet !== "Đã duyệt") {
+        throw khongTimThay("kết quả đã duyệt của học viên trong đợt này");
+      }
+
+      const hanhDong = `KY_NHAN_KQ_${soKH}`;
+      const daCo = db
+        .prepare("SELECT ThoiDiem FROM NHATKY_TRUYCAP WHERE MaND = ? AND HanhDong = ? AND KetQua = 'Thành công' ORDER BY MaNK DESC LIMIT 1")
+        .get(nd.maND, hanhDong) as { ThoiDiem: string } | undefined;
+      if (daCo) {
+        res.json({ ok: true, daKyNhan: true, thoiDiemKyNhan: daCo.ThoiDiem });
+        return;
+      }
+
+      const thoiDiem = nowIso();
+      db.transaction(() => {
+        ghiTruyCap(db, nd.maND, mayTram(req), hanhDong, "Thành công");
+        ghiThayDoi(db, "KETQUA", `${soKH}:${nd.maHV}`, "KyNhan", "Chưa ký", "Đã ký nhận", nd.maND, "Học viên ký nhận kết quả");
+      })();
+
+      res.json({ ok: true, daKyNhan: true, thoiDiemKyNhan: thoiDiem });
+    } catch (e) {
+      next(e);
+    }
   });
 
   r.post("/ket-qua/tinh", requireAuth, requireQuyen("KETQUA.TINH"), (req, res, next) => {

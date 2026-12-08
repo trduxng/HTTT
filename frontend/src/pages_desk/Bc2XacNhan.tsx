@@ -65,7 +65,8 @@ export default function Bc2XacNhan({ goi, toTruong, phieuList, onCapNhat }: Prop
           deskDb.MINHCHUNG.where("SoPhieu").equals(p.SoPhieu).first(),
         ]);
         const canhBao: string[] = [];
-        if (cts.length < 7) canhBao.push(`Thiếu điểm (${cts.length}/7 động tác)`);
+        if (p.LanKT === 1 && cts.length < 7) canhBao.push(`Thiếu điểm (${cts.length}/7 động tác)`);
+        if (p.LanKT === 2 && cts.length < 1) canhBao.push("Phiếu phúc tra chưa có động tác nào");
         for (const ct of cts) {
           const dt = dtMap.get(ct.MaDT);
           if (dt && (ct.Diem < 0 || ct.Diem > dt.diemToiDa)) {
