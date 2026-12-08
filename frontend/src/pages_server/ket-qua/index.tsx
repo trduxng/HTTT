@@ -7,7 +7,7 @@
  * - Mỗi lúc chỉ một nút chính đổi theo trạng thái: Tính ĐTB & xếp loại -> Duyệt kết quả -> In MB03.
  *   Chỉ huy đơn vị và Ban Giám đốc chỉ thấy nút In MB03.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { api, LoiApi } from "../../shared/api";
 import { useAuth } from "../../shared/auth";
@@ -74,6 +74,7 @@ const fmtNgay = (s: string | null) => (s ? s.split("-").reverse().join("/") : "�
 export default function KetQuaDot() {
   const { co } = useAuth();
   const duocTinh = co("KETQUA.TINH");
+  const duocDuyet = co("KETQUA.DUYET");
   const duocIn = co("KETQUA.IN");
   const duocXemMC = co("MINHCHUNG.XEM");
 
@@ -198,10 +199,16 @@ export default function KetQuaDot() {
   const trangThaiDot = data?.thongKe.trangThaiDuyetDot ?? "chua-tinh";
   const conXungDot = (data?.thongKe.xungDot ?? 0) > 0;
 
-  let nutChinh = null;
-  let nutPhu = null;
-  if (duocTinh) {
-    if (trangThaiDot === "chua-tinh") {
+  // Trợ lý tính điểm; Trưởng phòng ĐT duyệt, khoá; các cấp có quyền in thì in MB03; còn lại chỉ xem.
+  const nutIn = duocIn ? (
+    <Button type="button" onClick={() => window.print()} className="print:hidden">
+      In MB03
+    </Button>
+  ) : null;
+  let nutChinh: ReactNode = null;
+  let nutPhu: ReactNode = null;
+  if (trangThaiDot === "chua-tinh") {
+    if (duocTinh) {
       nutChinh = (
         <Button
           type="button"
@@ -213,7 +220,9 @@ export default function KetQuaDot() {
           {dangXuLy ? "Đang tính..." : "Tính ĐTB & xếp loại"}
         </Button>
       );
-    } else if (trangThaiDot === "cho-duyet") {
+    }
+  } else if (trangThaiDot === "cho-duyet") {
+    if (duocDuyet) {
       nutChinh = (
         <Button
           type="button"
@@ -225,31 +234,19 @@ export default function KetQuaDot() {
           {dangXuLy ? "Đang duyệt..." : "Duyệt kết quả"}
         </Button>
       );
-      nutPhu = (
-        <div className="flex items-center gap-2 print:hidden">
+    }
+    nutPhu = (
+      <div className="flex items-center gap-2 print:hidden">
+        {duocTinh && (
           <Button type="button" disabled={dangXuLy || conXungDot} onClick={() => void chayTinhDiem()}>
             Tính lại
           </Button>
-          {duocIn && (
-            <Button type="button" onClick={() => window.print()}>
-              In MB03
-            </Button>
-          )}
-        </div>
-      );
-    } else {
-      nutChinh = duocIn ? (
-        <Button type="button" bien="chinh" onClick={() => window.print()} className="print:hidden">
-          In MB03
-        </Button>
-      ) : null;
-    }
-  } else if (duocIn) {
-    nutPhu = (
-      <Button type="button" onClick={() => window.print()} className="print:hidden">
-        In MB03
-      </Button>
+        )}
+        {nutIn}
+      </div>
     );
+  } else {
+    nutChinh = nutIn;
   }
 
   const dongTacs = data?.dongTac ?? [];
@@ -285,6 +282,7 @@ export default function KetQuaDot() {
         tieuDe="Kết quả đợt"
         moTa={data ? `Tổng hợp kết quả kiểm tra đợt ${data.dot.soKH} · Năm học ${data.dot.namHoc}` : "Tổng hợp điểm và xếp loại điều lệnh đội ngũ"}
         maBaoCao="MH04 · MB03"
+        chiXem={!duocTinh && !duocDuyet}
         phu={nutPhu}
         nutChinh={nutChinh}
       />

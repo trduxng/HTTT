@@ -7,7 +7,7 @@
 import { Router } from "express";
 
 import { ghiThayDoi, ghiTruyCap, todayIso } from "../../core/audit.js";
-import { applyScope, mayTram, requireAuth, requireQuyen } from "../../core/auth.js";
+import { applyScope, mayTram, requireAuth, requireMotTrong, requireQuyen } from "../../core/auth.js";
 import { sha256 } from "../../core/crypto.js";
 import { getDb, type Db } from "../../core/db.js";
 import { duLieuSai, khongCoQuyen, khongTimThay } from "../../core/errors.js";
@@ -116,7 +116,7 @@ export function m04ScoringRouter(): Router {
   const r = Router();
 
   /** Danh sách đợt kiểm tra và bàn chấm phục vụ chọn đợt trên MC-2. */
-  r.get("/danh-sach/dot", requireAuth, requireQuyen("DANHSACH.LAP"), (_req, res, next) => {
+  r.get("/danh-sach/dot", requireAuth, requireMotTrong("DANHSACH.LAP", "DANHSACH.XEM", "DANHSACH.CHOT"), (_req, res, next) => {
     try {
       const db = getDb();
       const dot = db
@@ -162,7 +162,7 @@ export function m04ScoringRouter(): Router {
   });
 
   /** Tổng hợp danh sách dự kiểm tra theo các đại đội trong phạm vi quyền. */
-  r.get("/danh-sach", requireAuth, requireQuyen("DANHSACH.LAP"), (req, res, next) => {
+  r.get("/danh-sach", requireAuth, requireMotTrong("DANHSACH.LAP", "DANHSACH.XEM", "DANHSACH.CHOT"), (req, res, next) => {
     try {
       const db = getDb();
       const soKHParam = typeof req.query.soKH === "string" && req.query.soKH.trim() ? req.query.soKH.trim() : undefined;
@@ -233,7 +233,7 @@ export function m04ScoringRouter(): Router {
   });
 
   /** Chi tiết danh sách học viên của một đại đội (tự động nạp từ HOCVIEN, không trả ngày sinh). */
-  r.get("/danh-sach/:maDV", requireAuth, requireQuyen("DANHSACH.LAP"), (req, res, next) => {
+  r.get("/danh-sach/:maDV", requireAuth, requireMotTrong("DANHSACH.LAP", "DANHSACH.XEM", "DANHSACH.CHOT"), (req, res, next) => {
     try {
       const db = getDb();
       const maDV = String(req.params.maDV ?? "").trim();

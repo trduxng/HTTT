@@ -92,6 +92,9 @@ const MAU_TRANG_THAI: Record<TrangThaiDS, MauTrangThai> = {
 export default function DanhSach() {
   const { co } = useAuth();
   const laTroLy = co("DANHSACH.CHOT");
+  // Chỉ huy đơn vị lập danh sách; trợ lý đối chiếu, chốt; các cấp khác chỉ xem.
+  const duocLap = co("DANHSACH.LAP");
+  const chiXem = !laTroLy && !duocLap;
 
   const [dsDot, setDsDot] = useState<DotOption[]>([]);
   const [dsBan, setDsBan] = useState<BanChamOption[]>([]);
@@ -201,7 +204,7 @@ export default function DanhSach() {
     [dsHocVien],
   );
 
-  const daKhoaSua = chiTiet?.trangThai === "Đã chốt" && !laTroLy;
+  const daKhoaSua = !duocLap || chiTiet?.trangThai === "Đã chốt";
 
   const doiVang = (maHV: string, vang: boolean) => {
     setDsHocVien((prev) =>
@@ -330,9 +333,12 @@ export default function DanhSach() {
         moTa={
           laTroLy
             ? "Đối chiếu quân số 6 đại đội, chốt danh sách và xuất gói danh mục cho bàn chấm."
-            : "Đánh dấu học viên vắng có lý do (kiểm tra bù) và gửi trợ lý đối chiếu."
+            : duocLap
+              ? "Đánh dấu học viên vắng có lý do (kiểm tra bù) và gửi trợ lý đối chiếu."
+              : "Theo dõi tình trạng lập và chốt danh sách dự kiểm tra của 6 đại đội."
         }
         maBaoCao="MB02"
+        chiXem={chiXem}
         phu={
           <select
             aria-label="Chọn đợt kiểm tra"
@@ -357,11 +363,11 @@ export default function DanhSach() {
             >
               Xuất gói danh mục cho bàn chấm
             </Button>
-          ) : (
+          ) : duocLap ? (
             <Button bien="chinh" disabled={dangLuu || daKhoaSua || !chiTiet} onClick={luuDanhSach}>
               {dangLuu ? "Đang lưu..." : "Lưu & gửi đối chiếu"}
             </Button>
-          )
+          ) : null
         }
       />
 
@@ -444,9 +450,6 @@ export default function DanhSach() {
                 <div className="flex flex-wrap items-center gap-2">
                   {laTroLy && (
                     <>
-                      <Button bien="phu" disabled={dangLuu} onClick={luuDanhSach}>
-                        Lưu thay đổi
-                      </Button>
                       <Button
                         bien="phu"
                         disabled={dangLuu || !chiTiet.soDS}

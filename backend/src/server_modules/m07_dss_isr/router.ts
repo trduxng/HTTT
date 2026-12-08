@@ -12,7 +12,7 @@ export function m07GiamSat(): Router {
   r.use(baoCaoRouter());
   r.use(dssIsrRouter());
 
-  r.get("/giam-sat", requireAuth, requireQuyen("BANCHAM.GIAMSAT"), (req, res, next) => {
+  r.get("/giam-sat", requireAuth, requireQuyen("BANCHAM.XEM"), (req, res, next) => {
     try {
       const soKH = typeof req.query.soKH === "string" && req.query.soKH.trim() ? req.query.soKH.trim() : undefined;
       res.json(duLieuGiamSat(getDb(), soKH));

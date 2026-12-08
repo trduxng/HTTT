@@ -6,6 +6,7 @@ import { BarController, BarElement, CategoryScale, Chart, Legend, LinearScale, T
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, LoiApi } from "../../shared/api";
+import { useAuth } from "../../shared/auth";
 import { Button, Card, DataTable, Dialog, EmptyState, O, PageHeader, StatusBadge, kieuInput, type Cot } from "../../shared/ui";
 
 Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip, Legend);
@@ -76,6 +77,10 @@ function BieuDoIsrI({ ds }: { ds: PhanTichDT[] }) {
 }
 
 export default function BangDieuKhienDss() {
+  const { co } = useAuth();
+  // Trưởng phòng ĐT ghi quyết định xử lý cảnh báo; trợ lý lấy mẫu chấm đối chứng; Ban Giám đốc chỉ xem.
+  const duocXuLy = co("DSS.XULY");
+  const duocLayMau = co("DSS.DOICHUNG");
   const [soKH, setSoKH] = useState("");
   const [data, setData] = useState<DssRes | null>(null);
   const [dangTai, setDangTai] = useState(true);
@@ -154,9 +159,13 @@ export default function BangDieuKhienDss() {
       tieuDe: "Thao tác",
       o: (r) =>
         r.trangThai === "Mới" ? (
-          <Button type="button" className="px-2.5 py-1 text-xs" onClick={() => setCbChon(r)}>
-            Xử lý
-          </Button>
+          duocXuLy ? (
+            <Button type="button" className="px-2.5 py-1 text-xs" onClick={() => setCbChon(r)}>
+              Xử lý
+            </Button>
+          ) : (
+            <span className="text-xs text-slate-500">Chờ Trưởng phòng ĐT xử lý</span>
+          )
         ) : (
           <span className="text-xs text-slate-600">{r.quyetDinh ?? "Đã xử lý"}</span>
         ),
@@ -179,6 +188,7 @@ export default function BangDieuKhienDss() {
         tieuDe="Bảng điều khiển DSS & ISR"
         moTa="Phân tích động tác (ISR-I), cảnh báo chỉ tiêu (QD1–QD6) và chọn mẫu đối chứng (ISR-R)"
         maBaoCao="MH03"
+        chiXem={!duocXuLy && !duocLayMau}
         phu={
           data && (
             <select
@@ -196,9 +206,11 @@ export default function BangDieuKhienDss() {
           )
         }
         nutChinh={
-          <Button type="button" bien="chinh" disabled={dangLayMau || !data} onClick={() => void layMauDoiChung()}>
-            {dangLayMau ? "Đang lấy mẫu..." : "Lấy mẫu đối chứng (5% + > 2σ)"}
-          </Button>
+          duocLayMau ? (
+            <Button type="button" bien="chinh" disabled={dangLayMau || !data} onClick={() => void layMauDoiChung()}>
+              {dangLayMau ? "Đang lấy mẫu..." : "Lấy mẫu đối chứng (5% + > 2σ)"}
+            </Button>
+          ) : null
         }
       />
 

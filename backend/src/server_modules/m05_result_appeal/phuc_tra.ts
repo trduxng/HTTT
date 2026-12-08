@@ -51,9 +51,11 @@ export function phucTraRouter(): Router {
   r.get("/phuc-tra", requireDayDu, requireAuth, (req, res, next) => {
     try {
       const nd = req.nd!;
-      const duocXemAll = nd.quyen.has("PHUCTRA.XET") || nd.quyen.has("PHUCTRA.CHAMLAI");
+      // Trợ lý (XET) và cấp xem (XEM) thấy toàn bộ; giám khảo (CHAMLAI) chỉ thấy đơn được giao cho mình; học viên thấy đơn của mình.
+      const duocXemAll = nd.quyen.has("PHUCTRA.XET") || nd.quyen.has("PHUCTRA.XEM");
+      const laGKPhucTra = !duocXemAll && nd.quyen.has("PHUCTRA.CHAMLAI") && !!nd.maCB;
       const laHV = nd.maVT === "VT01" && !!nd.maHV;
-      if (!duocXemAll && !laHV) throw khongCoQuyen();
+      if (!duocXemAll && !laGKPhucTra && !laHV) throw khongCoQuyen();
 
       const db = getDb();
       const soKH = typeof req.query.soKH === "string" && req.query.soKH.trim() ? req.query.soKH.trim() : null;
@@ -64,6 +66,10 @@ export function phucTraRouter(): Router {
       if (laHV) {
         where.push("d.MaHV = ?");
         params.push(nd.maHV);
+      }
+      if (laGKPhucTra) {
+        where.push("ptl.MaCBPhucTra = ?");
+        params.push(nd.maCB);
       }
       if (soKH) {
         where.push("d.SoKH = ?");
@@ -403,8 +409,12 @@ export function phucTraRouter(): Router {
         .prepare("SELECT SoPTL, MaCBPhucTra FROM PHIEUTRALOI WHERE SoDon = ?")
         .get(soDon) as { SoPTL: string; MaCBPhucTra: string | null } | undefined;
 
+      // Giám khảo (không có quyền xét) chỉ chấm lại đơn được giao cho chính mình.
+      if (!nd.quyen.has("PHUCTRA.XET") && (!ptlCur?.MaCBPhucTra || ptlCur.MaCBPhucTra !== nd.maCB)) {
+        throw khongCoQuyen();
+      }
       const maCBPhucTra =
-        (typeof body.maCBPhucTra === "string" && body.maCBPhucTra.trim()) ||
+        (nd.quyen.has("PHUCTRA.XET") && typeof body.maCBPhucTra === "string" && body.maCBPhucTra.trim()) ||
         ptlCur?.MaCBPhucTra ||
         nd.maCB ||
         null;

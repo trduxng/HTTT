@@ -15,7 +15,7 @@ export type ViecCho = { noiDung: string; mucDo: "do" | "vang" | "lam"; duongDan?
 
 export function bienThe(nd: NguoiDungPhien): BienThe {
   if (nd.maVT === "VT02") return "khoa";
-  if (nd.hoSo === "TroLy" || nd.hoSo === "QuanTri") return "troly";
+  if (nd.hoSo === "TroLy" || nd.hoSo === "TruongPhong" || nd.hoSo === "QuanTri") return "troly";
   if (nd.hoSo === "ChiHuy") return "chihuy";
   return "bgd";
 }

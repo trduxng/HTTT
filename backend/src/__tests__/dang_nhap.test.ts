@@ -63,11 +63,13 @@ describe("Đăng nhập", () => {
 
   it("thực đơn đúng theo hồ sơ", async () => {
     const menu = async (ten: string, mk: string) => (await dangNhap(ten, mk)).r.body.menu.map((m: { ma: string }) => m.ma);
-    expect(await menu("troly_qh", MAT_KHAU_MAU.troLy)).toEqual(["tong-quan", "dot-kiem-tra", "danh-sach", "giam-sat", "ket-qua"]);
-    expect(await menu("quantri", MAT_KHAU_MAU.quanTri)).toEqual(["tong-quan", "dot-kiem-tra", "danh-sach", "giam-sat", "ket-qua", "quan-tri"]);
-    expect(await menu("bgd", MAT_KHAU_MAU.bgd)).toEqual(["tong-quan", "ket-qua"]);
-    expect(await menu("chihuy_c3", MAT_KHAU_MAU.chiHuy)).toEqual(["tong-quan", "danh-sach", "ket-qua"]);
-    expect(await menu("giamkhao01", MAT_KHAU_MAU.giamKhao)).toEqual(["tong-quan"]);
+    const du = ["tong-quan", "dot-kiem-tra", "danh-sach", "giam-sat", "ket-qua"];
+    expect(await menu("troly_qh", MAT_KHAU_MAU.troLy)).toEqual(du);
+    expect(await menu("truongphong_dt", MAT_KHAU_MAU.truongPhong)).toEqual(du);
+    expect(await menu("quantri", MAT_KHAU_MAU.quanTri)).toEqual([...du, "quan-tri"]);
+    expect(await menu("bgd", MAT_KHAU_MAU.bgd)).toEqual(du);
+    expect(await menu("chihuy_c3", MAT_KHAU_MAU.chiHuy)).toEqual(["tong-quan", "dot-kiem-tra", "danh-sach", "ket-qua"]);
+    expect(await menu("giamkhao01", MAT_KHAU_MAU.giamKhao)).toEqual(["tong-quan"]); // thu-nghiem: chưa có phúc tra, luyện tập
     expect(await menu("HV0001", MAT_KHAU_MAU.hocVien)).toEqual(["ket-qua-cua-toi"]);
   });
 

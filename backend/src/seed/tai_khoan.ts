@@ -20,12 +20,15 @@ export const QUYEN: Array<[string, string, string, "" | "C" | null, boolean, boo
   ["KEHOACH.XEM", "Kế hoạch", "Xem", null, true, true],
   ["KEHOACH.SUA", "Kế hoạch", "Thêm, sửa", null, false, true],
   ["DANHSACH.LAP", "DSDUKIEMTRA", "Thêm, sửa", null, false, true],
+  ["DANHSACH.XEM", "DSDUKIEMTRA", "Xem", null, false, true],
   ["DANHSACH.CHOT", "DSDUKIEMTRA", "Đối chiếu, chốt, xuất gói", null, false, true],
-  ["BANCHAM.GIAMSAT", "BANCHAM, NHATKY_BAN", "Xem, xử lý xung đột", null, false, true],
+  ["BANCHAM.XEM", "BANCHAM, NHATKY_BAN", "Xem", null, false, true],
+  ["BANCHAM.GIAMSAT", "BANCHAM, NHATKY_BAN", "Xử lý xung đột", null, false, true],
   ["PHIEUCHAM.CHAM", "PHIEUCHAM", "Thêm (tại bàn)", null, true, false],
   ["PHIEUCHAM.XACNHAN", "PHIEUCHAM", "Xác nhận (tại bàn)", null, true, false],
   ["KETQUA.XEM", "KETQUA", "Xem", "C", false, true],
-  ["KETQUA.TINH", "KETQUA", "Tính, duyệt", null, false, true],
+  ["KETQUA.TINH", "KETQUA", "Tính điểm, xếp loại", null, false, true],
+  ["KETQUA.DUYET", "KETQUA", "Duyệt, khoá", null, false, true],
   ["KETQUA.IN", "KETQUA", "In MB03", null, false, true],
   ["MINHCHUNG.XEM", "MINHCHUNG", "Xem ảnh", null, false, true],
   ["DANHMUC.XEM", "Danh mục", "Xem", null, true, true],
@@ -33,6 +36,7 @@ export const QUYEN: Array<[string, string, string, "" | "C" | null, boolean, boo
   ["HETHONG.QUANTRI", "NGUOIDUNG, nhật ký, sao lưu", "Mọi thao tác", null, false, true],
   // Chỉ thiết kế (ẩn khi HTTT_PHAM_VI=thu-nghiem, lọc trong core/hoso.ts)
   ["PHUCTRA.NOP", "DONPHUCTRA", "Nộp đơn", "C", false, false],
+  ["PHUCTRA.XEM", "DONPHUCTRA, PHIEUTRALOI", "Xem", null, false, true],
   ["PHUCTRA.XET", "DONPHUCTRA, PHIEUTRALOI", "Xét đơn, lập MB05", null, false, true],
   ["PHUCTRA.CHAMLAI", "PHIEUCHAM", "Chấm lại", null, true, false],
   ["LUYENTAP.DANGKY", "PHIEUDANGKY", "Đăng ký MB06", null, false, true],
@@ -40,12 +44,15 @@ export const QUYEN: Array<[string, string, string, "" | "C" | null, boolean, boo
   ["LUYENTAP.XEM", "PHIEUNHANXET", "Xem", "C", false, true],
   ["BAOCAO.XEM", "Báo cáo MB08, MB09", "Xem, in", null, false, true],
   ["DSS.XEM", "CANHBAO, PHANTICH_TONGHOP", "Xem", null, false, true],
+  ["DSS.XULY", "CANHBAO", "Ghi quyết định xử lý", null, false, true],
+  ["DSS.DOICHUNG", "PHANTICH_TONGHOP", "Lấy mẫu chấm đối chứng", null, false, true],
 ];
 
 export type TaiKhoanMau = { tenDangNhap: string; matKhau: string; maCB?: string; maHV?: string; maVT: string; hoSo: HoSo; maDVPhamVi: string | null };
 
 export const MAT_KHAU_MAU = {
   troLy: "TroLy@2026",
+  truongPhong: "TruongPhong@2026",
   quanTri: "QuanTri@2026",
   bgd: "BanGiamDoc@2026",
   chiHuy: "ChiHuy@2026",
@@ -57,7 +64,7 @@ export const MAT_KHAU_MAU = {
 export function danhSachTaiKhoanCanBo(): TaiKhoanMau[] {
   const ds: TaiKhoanMau[] = [
     { tenDangNhap: "troly_qh", matKhau: MAT_KHAU_MAU.troLy, maCB: "CB001", maVT: "VT03", hoSo: "TroLy", maDVPhamVi: null },
-    { tenDangNhap: "truongphong_dt", matKhau: MAT_KHAU_MAU.troLy, maCB: "CB002", maVT: "VT03", hoSo: "TroLy", maDVPhamVi: null },
+    { tenDangNhap: "truongphong_dt", matKhau: MAT_KHAU_MAU.truongPhong, maCB: "CB002", maVT: "VT03", hoSo: "TruongPhong", maDVPhamVi: null },
     { tenDangNhap: "quantri", matKhau: MAT_KHAU_MAU.quanTri, maCB: "CB003", maVT: "VT03", hoSo: "QuanTri", maDVPhamVi: null },
     { tenDangNhap: "bgd", matKhau: MAT_KHAU_MAU.bgd, maCB: "CB004", maVT: "VT03", hoSo: "BanGiamDoc", maDVPhamVi: null },
     { tenDangNhap: "chihuy_d1", matKhau: MAT_KHAU_MAU.chiHuy, maCB: "CB005", maVT: "VT03", hoSo: "ChiHuy", maDVPhamVi: MA_TIEU_DOAN },

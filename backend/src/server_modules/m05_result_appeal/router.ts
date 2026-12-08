@@ -87,7 +87,7 @@ export function m05KetQua(): Router {
     }
   });
 
-  r.post("/ket-qua/duyet", requireAuth, requireQuyen("KETQUA.TINH"), (req, res, next) => {
+  r.post("/ket-qua/duyet", requireAuth, requireQuyen("KETQUA.DUYET"), (req, res, next) => {
     try {
       const soKH = typeof req.body?.soKH === "string" ? req.body.soKH : "";
       res.json(duyetKetQuaDot(getDb(), req.nd!, soKH));

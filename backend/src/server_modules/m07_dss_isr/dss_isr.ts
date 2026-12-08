@@ -251,7 +251,7 @@ export function dssIsrRouter(): Router {
   });
 
   /** Đánh dấu xử lý cảnh báo DSS kèm quyết định. */
-  r.post("/dss/canh-bao/:maCanhBao/xu-ly", requireDayDu, requireAuth, requireQuyen("DSS.XEM"), (req, res, next) => {
+  r.post("/dss/canh-bao/:maCanhBao/xu-ly", requireDayDu, requireAuth, requireQuyen("DSS.XULY"), (req, res, next) => {
     try {
       const db = getDb();
       const nd = req.nd!;
@@ -280,7 +280,7 @@ export function dssIsrRouter(): Router {
   });
 
   /** ISR-R: Lấy mẫu đối chứng 5% + mọi phiếu có ĐTB lệch > 2σ. */
-  r.post("/dss/doi-chung/lay-mau", requireDayDu, requireAuth, requireQuyen("DSS.XEM"), (req, res, next) => {
+  r.post("/dss/doi-chung/lay-mau", requireDayDu, requireAuth, requireQuyen("DSS.DOICHUNG"), (req, res, next) => {
     try {
       const db = getDb();
       const nd = req.nd!;

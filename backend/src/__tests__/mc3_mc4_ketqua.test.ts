@@ -210,7 +210,7 @@ describe("PR-07 (MC-4, TH1, TH4): Tính ĐTB, duyệt MB03, trigger TH1 và phâ
     const troLy = await dangNhap("troly_qh", MAT_KHAU_MAU.troLy);
 
     // Bàn còn lượt chờ gửi -> chưa tính được (CHO_DONG_BO); sau khi mọi bàn báo đã gửi hết lô thì tính được.
-    const ts = new Date(Date.now() + 1000).toISOString().replace("T", " ").slice(0, 19);
+    const ts = nowIso(new Date(Date.now() + 1000)); // giờ máy, cùng dạng máy chủ ghi NHATKY_BAN
     db.prepare("INSERT OR REPLACE INTO NHATKY_BAN (MaBan, ThoiDiem, TrangThai, SoLuotChoDongBo) VALUES ('BAN02', ?, 'Trực tuyến', 3)").run(ts);
     const choGui = await troLy.post("/api/ket-qua/tinh").send({ soKH: SO_KH_TEST });
     if (choGui.status === 409) expect(choGui.body.maLoi).toBe("CHO_DONG_BO");
@@ -242,8 +242,11 @@ describe("PR-07 (MC-4, TH1, TH4): Tính ĐTB, duyệt MB03, trigger TH1 và phâ
     expect(truocDuyet.status).toBe(200);
     expect(truocDuyet.body.ketQua).toBeNull();
 
-    // Duyệt đợt
-    const duyet = await troLy.post("/api/ket-qua/duyet").send({ soKH: SO_KH_TEST });
+    // Trợ lý tính nhưng không tự duyệt; Trưởng phòng ĐT duyệt và khoá (ma trận phân quyền 08/12/2026).
+    expect((await troLy.post("/api/ket-qua/duyet").send({ soKH: SO_KH_TEST })).status).toBe(403);
+    const truongPhong = await dangNhap("truongphong_dt", MAT_KHAU_MAU.truongPhong);
+    expect((await truongPhong.post("/api/ket-qua/tinh").send({ soKH: SO_KH_TEST })).status).toBe(403);
+    const duyet = await truongPhong.post("/api/ket-qua/duyet").send({ soKH: SO_KH_TEST });
     expect(duyet.status).toBe(200);
     expect(duyet.body.soDaDuyet).toBe(2);
     expect(duyet.body.trangThaiDuyetDot).toBe("da-duyet");

@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api, LoiApi } from "../../shared/api";
+import { useAuth } from "../../shared/auth";
 import { Button, Card, DataTable, Dialog, EmptyState, O, PageHeader, StatusBadge, kieuInput, type Cot, type MauTrangThai } from "../../shared/ui";
 
 type ChiTietDiem = {
@@ -88,6 +89,8 @@ function fmtGio(s: string | null): string {
 }
 
 export default function GiamSatBanCham() {
+  const { co } = useAuth();
+  const duocXuLy = co("BANCHAM.GIAMSAT");
   const [soKH, setSoKH] = useState("");
   const [data, setData] = useState<GiamSatRes | null>(null);
   const [dangTai, setDangTai] = useState(true);
@@ -222,18 +225,21 @@ export default function GiamSatBanCham() {
     },
     {
       tieuDe: "Thao tác",
-      o: (r) => (
-        <Button
-          type="button"
-          className="px-3 py-1 text-xs"
-          onClick={() => {
-            setDangChonXD(r);
-            setLyDo("");
-          }}
-        >
-          So sánh &amp; xử lý
-        </Button>
-      ),
+      o: (r) =>
+        duocXuLy ? (
+          <Button
+            type="button"
+            className="px-3 py-1 text-xs"
+            onClick={() => {
+              setDangChonXD(r);
+              setLyDo("");
+            }}
+          >
+            So sánh &amp; xử lý
+          </Button>
+        ) : (
+          <span className="text-xs text-slate-500">Trợ lý xử lý</span>
+        ),
       canPhai: true,
     },
   ];
@@ -248,6 +254,7 @@ export default function GiamSatBanCham() {
             : "Theo dõi trực tiếp các bàn chấm và xử lý phiếu xung đột"
         }
         maBaoCao="ISR-S"
+        chiXem={!duocXuLy}
         phu={
           <div className="flex flex-wrap items-center gap-2">
             {data && (

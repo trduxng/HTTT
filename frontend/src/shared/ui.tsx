@@ -11,11 +11,23 @@ export function Button({ bien = "phu", className = "", ...p }: ButtonHTMLAttribu
 }
 
 /** Tiêu đề màn + mô tả một dòng + đúng một nút chính (mục 5). */
-export function PageHeader({ tieuDe, moTa, maBaoCao, nutChinh, phu }: { tieuDe: string; moTa?: string; maBaoCao?: string; nutChinh?: ReactNode; phu?: ReactNode }) {
+export function PageHeader({
+  tieuDe, moTa, maBaoCao, nutChinh, phu, chiXem,
+}: { tieuDe: string; moTa?: string; maBaoCao?: string; nutChinh?: ReactNode; phu?: ReactNode; chiXem?: boolean }) {
   return (
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">{tieuDe}</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">
+          {tieuDe}
+          {chiXem && (
+            <span
+              title="Tài khoản của bạn chỉ được xem màn hình này, không thao tác"
+              className="ml-3 align-middle rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-700 print:hidden"
+            >
+              Chỉ xem
+            </span>
+          )}
+        </h1>
         {(moTa || maBaoCao) && (
           <p className="mt-1 text-sm text-slate-600">
             {moTa}

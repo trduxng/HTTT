@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api, LoiApi } from "../../shared/api";
+import { useAuth } from "../../shared/auth";
 import { Button, Card, DataTable, Dialog, EmptyState, O, PageHeader, StatusBadge, kieuInput, type Cot, type MauTrangThai } from "../../shared/ui";
 
 type ChiTietDon = {
@@ -45,6 +46,11 @@ const mauTT = (tt: string): MauTrangThai =>
   tt === "Đã xử lý" ? "xanh" : tt === "Chờ phúc tra" ? "vang" : "xam";
 
 export default function XetDonPhucTra() {
+  const { co } = useAuth();
+  // Trợ lý xét đơn, phân công, lập MB05; giám khảo được giao chỉ chấm lại đơn của mình; các cấp khác chỉ xem.
+  const duocXet = co("PHUCTRA.XET");
+  const duocChamLai = co("PHUCTRA.CHAMLAI");
+  const chiXem = !duocXet && !duocChamLai;
   const [dsDon, setDsDon] = useState<DonPhucTra[]>([]);
   const [dsGK, setDsGK] = useState<GK[]>([]);
   const [locTT, setLocTT] = useState("");
@@ -161,7 +167,7 @@ export default function XetDonPhucTra() {
       tieuDe: "Thao tác",
       o: (r) => (
         <Button type="button" className="px-3 py-1 text-xs" onClick={() => moChiTiet(r)}>
-          {r.trangThai === "Chờ phúc tra" ? "Xét & chấm lại" : "Xem"}
+          {r.trangThai === "Chờ phúc tra" && !chiXem ? (duocXet ? "Xét & chấm lại" : "Chấm lại") : "Xem"}
         </Button>
       ),
       canPhai: true,
@@ -171,9 +177,16 @@ export default function XetDonPhucTra() {
   return (
     <div className="space-y-4">
       <PageHeader
-        tieuDe="Xét đơn phúc tra"
-        moTa="Tiếp nhận đơn phúc tra theo quy tắc R1–R4, phân công giám khảo khác lần 1 và lập phiếu trả lời MB05"
+        tieuDe="Phúc tra"
+        moTa={
+          duocXet
+            ? "Tiếp nhận đơn phúc tra theo quy tắc R1–R4, phân công giám khảo khác lần 1 và lập phiếu trả lời MB05"
+            : duocChamLai
+              ? "Các đơn phúc tra được giao cho bạn chấm lại"
+              : "Theo dõi đơn phúc tra và phiếu trả lời MB05"
+        }
         maBaoCao="MH02 · MB05"
+        chiXem={chiXem}
         phu={
           <select
             aria-label="Lọc trạng thái đơn"
@@ -220,11 +233,13 @@ export default function XetDonPhucTra() {
               <Button type="button" disabled={dangLuu} onClick={() => setDonChon(null)}>
                 Đóng
               </Button>
-              {donChon.trangThai === "Chờ phúc tra" && (
+              {donChon.trangThai === "Chờ phúc tra" && !chiXem && (
                 <>
-                  <Button type="button" disabled={dangLuu || !gkChon} onClick={() => void phanCong()}>
-                    Phân công GK
-                  </Button>
+                  {duocXet && (
+                    <Button type="button" disabled={dangLuu || !gkChon} onClick={() => void phanCong()}>
+                      Phân công GK
+                    </Button>
+                  )}
                   <Button type="button" bien="chinh" disabled={dangLuu} onClick={() => void luuChamLai()}>
                     {dangLuu ? "Đang lưu..." : "Lưu chấm lại & lập MB05"}
                   </Button>
@@ -246,7 +261,7 @@ export default function XetDonPhucTra() {
               {donChon.lyDoKhongXet && <div className="mt-1 text-red-700">Lý do không xem xét: {donChon.lyDoKhongXet}</div>}
             </div>
 
-            {donChon.trangThai === "Chờ phúc tra" && (
+            {donChon.trangThai === "Chờ phúc tra" && duocXet && (
               <O nhan="Giám khảo chấm lại (khác giám khảo lần 1)">
                 <select value={gkChon} onChange={(e) => setGkChon(e.target.value)} className={kieuInput}>
                   <option value="">-- Chọn giám khảo --</option>
@@ -271,7 +286,7 @@ export default function XetDonPhucTra() {
                     <span className="text-slate-600">Điểm cũ: {ct.diemCu ?? "–"}</span>
                   </div>
                   <div className="mt-1 text-slate-600">Lý do: {ct.lyDoDeNghi}</div>
-                  {donChon.trangThai === "Chờ phúc tra" ? (
+                  {donChon.trangThai === "Chờ phúc tra" && !chiXem ? (
                     <div className="mt-2 flex items-center gap-2">
                       <span>Điểm chấm lại:</span>
                       <input
