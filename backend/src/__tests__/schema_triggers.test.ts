@@ -6,7 +6,13 @@ import { taoDbTam } from "./helpers.js";
 const t = taoDbTam("schema-triggers");
 
 beforeAll(async () => {
-  await seedAll(t.db);
+  await seedAll(t.db, { vong: 1000 });
+  // Tạo kế hoạch thử nghiệm riêng để không đụng dữ liệu phiếu mẫu ở KH2601.
+  t.db
+    .prepare(
+      "INSERT INTO KEHOACH (SoKH, NgayLap, NamHoc, DotKT, TuNgay, DenNgay, HanPhucTra, MaCBLap, NguoiTao, ThoiDiemTao) VALUES ('KH2699', '2026-12-01', '2026-2027', 99, '2026-12-08', '2026-12-09', '2026-12-16', 'CB001', 'CB001', '2026-12-01T08:00:00Z')",
+    )
+    .run();
 });
 
 afterAll(() => t.don());
@@ -32,7 +38,7 @@ function chenPhieuMau(opts: {
       `INSERT INTO PHIEUCHAM (
         SoPhieu, SoKH, MaHV, LanKT, MaCB, MaBai, NgayCham, TrangThai,
         MaCBXacNhan, MaBan, DaDongBo, ThoiDiemXacNhan, MaKiemTra, NguoiTao, ThoiDiemTao
-      ) VALUES (?, 'KH2601', ?, ?, ?, 'BAI01', '2026-12-08', ?, ?, ?, ?, ?, ?, ?, '2026-12-08T08:30:00Z')`,
+      ) VALUES (?, 'KH2699', ?, ?, ?, 'BAI01', '2026-12-08', ?, ?, ?, ?, ?, ?, ?, '2026-12-08T08:30:00Z')`,
     )
     .run(
       opts.soPhieu,
@@ -62,7 +68,7 @@ describe("Migration 013 — Khoá phiếu chấm & toàn vẹn schema (PR-01)", 
       .prepare(
         `INSERT INTO PHIEUCHAM (
           SoPhieu, SoKH, MaHV, LanKT, MaCB, MaBai, NgayCham, TrangThai, MaBan
-        ) VALUES ('P-DEF-01', 'KH2601', 'HV0001', 1, 'CB101', 'BAI01', '2026-12-08', 'Chưa xác nhận', 'BAN01')`,
+        ) VALUES ('P-DEF-01', 'KH2699', 'HV0001', 1, 'CB101', 'BAI01', '2026-12-08', 'Chưa xác nhận', 'BAN01')`,
       )
       .run();
     const row = t.db.prepare("SELECT DaDongBo FROM PHIEUCHAM WHERE SoPhieu = 'P-DEF-01'").get() as { DaDongBo: number };
@@ -175,7 +181,7 @@ describe("Migration 013 — Khoá phiếu chấm & toàn vẹn schema (PR-01)", 
       t.db
         .prepare(
           `INSERT INTO PHIEUCHAM (SoPhieu, SoKH, MaHV, LanKT, MaCB, MaBai, NgayCham, TrangThai)
-           VALUES ('P-UX-BAD', 'KH2601', 'HV0006', 1, 'CB101', 'BAI01', '2026-12-08', 'Nháp')`,
+           VALUES ('P-UX-BAD', 'KH2699', 'HV0006', 1, 'CB101', 'BAI01', '2026-12-08', 'Nháp')`,
         )
         .run(),
     ).toThrow(/CHECK constraint failed/);
