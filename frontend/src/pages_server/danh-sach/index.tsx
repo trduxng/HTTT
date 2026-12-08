@@ -597,6 +597,12 @@ export default function DanhSach() {
         chan={
           <>
             <Button onClick={() => setMoXuatGoi(false)}>Đóng</Button>
+            <Button
+              onClick={() => window.open(`/ban-cham?ban=${encodeURIComponent(maBanXuat)}`, "_blank")}
+              title="Mở BC-0 Mở bàn chấm trong thẻ mới, chọn sẵn bàn này"
+            >
+              Mở bàn chấm {maBanXuat}
+            </Button>
             <Button bien="chinh" disabled={dangXuatGoi} onClick={() => void taiGoiDanhMuc(maBanXuat)}>
               {dangXuatGoi ? "Đang xuất..." : `Tải gói ${maBanXuat}`}
             </Button>
@@ -607,6 +613,10 @@ export default function DanhSach() {
           <p>
             Gói JSON chứa danh sách học viên dự kiểm tra (không chứa ngày sinh), 7 động tác, 28 lỗi, tài khoản giám khảo
             đã băm và mã băm SHA-256 toàn gói để nạp ngoại tuyến tại <strong>BC-0 Mở bàn</strong>.
+          </p>
+          <p>
+            Máy bàn chấm mở địa chỉ <code>/ban-cham</code> (hoặc liên kết “Mở chế độ bàn chấm” ở màn đăng nhập). Dùng nút{" "}
+            <strong>Mở bàn chấm</strong> để mở ngay trên máy này: bàn đã được chọn sẵn và có thể tải gói trực tiếp từ máy chủ.
           </p>
           <O nhan="Chọn bàn chấm">
             <select value={maBanXuat} onChange={(e) => setMaBanXuat(e.target.value)} className={kieuInput}>
