@@ -42,6 +42,10 @@ export default defineConfig({
     port: 5173,
     proxy: { "/api": { target: "http://localhost:3000" } },
   },
+  preview: {
+    port: 4173,
+    proxy: { "/api": { target: "http://localhost:3000" } },
+  },
   test: {
     environment: "jsdom",
   },

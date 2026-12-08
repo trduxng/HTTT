@@ -18,6 +18,8 @@ minhchung/
 !.env.example
 *.pem
 *.key
+*.crt
+backend/certs/
 .secret_keys
 
 # IDE & hệ điều hành

@@ -9,8 +9,8 @@ echo ============================================================
 where node >nul 2>nul || (echo [LOI] Chua cai Node.js 20 tro len. & pause & exit /b 1)
 
 if not exist "backend\node_modules" (
-  echo [1/4] Cai thu vien may chu...
-  pushd backend & call npm ci & popd
+  echo [1/4] Cai thu vien may chu (bo qua build native better-sqlite3)...
+  pushd backend & call npm ci --ignore-scripts & popd
 ) else ( echo [1/4] Da co thu vien may chu )
 
 if not exist "frontend\node_modules" (
@@ -27,6 +27,13 @@ if not exist "backend\data\httt.db" (
   pushd backend & call npm run seed & popd
 ) else ( echo [3/4] Da co CSDL tai backend\data\httt.db )
 
-echo [4/4] Khoi dong may chu tai http://localhost:3000 ...
-start "" http://localhost:3000/
+set "URL_MO=http://localhost:3000/"
+if "%HTTT_HTTPS%"=="1" (
+  if exist "backend\certs\server.crt" (
+    set "URL_MO=https://localhost:3000/"
+  )
+)
+
+echo [4/4] Khoi dong may chu tai %URL_MO% ...
+start "" %URL_MO%
 pushd backend & call npm start & popd
