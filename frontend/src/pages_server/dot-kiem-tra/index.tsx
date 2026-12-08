@@ -1,14 +1,16 @@
 /**
  * MC-1 Đợt kiểm tra (MB01 rút gọn).
  * - Danh sách đợt bên trái, biểu mẫu + bảng phân công 4 bàn chấm bên phải.
- * - Một nút chính duy nhất: "Lưu đợt kiểm tra". Nút phụ: "In MB01" (window.print()).
+ * - Một nút chính duy nhất: "Lưu đợt kiểm tra". Nút phụ: "In / Lưu PDF" (chỉ in văn bản MB01, A4 dọc)
+ *   và "Tải Word" (tệp .docx cùng nội dung để chỉnh sửa tiếp).
  * - Ẩn hoàn toàn phần chỉ thiết kế (lịch theo đơn vị, chỉ tiêu) khi ở chế độ thử nghiệm.
  */
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { api, LoiApi } from "../../shared/api";
 import { RoleGate, useAuth } from "../../shared/auth";
 import { Button, Card, EmptyState, O, PageHeader, StatusBadge, kieuInput, type MauTrangThai } from "../../shared/ui";
+import VanBanMB01, { type DuLieuMB01 } from "./VanBanMB01";
 
 type KeHoachItem = {
   soKH: string;
@@ -88,6 +90,9 @@ export default function DotKiemTra() {
   const [denNgay, setDenNgay] = useState("");
   const [hanPhucTra, setHanPhucTra] = useState("");
   const [phanCong, setPhanCong] = useState<PhanCongBan[]>(BAN_MAC_DINH);
+  const [ngayLap, setNgayLap] = useState("");
+  const [tenCBLap, setTenCBLap] = useState("");
+  const [dangXuatWord, setDangXuatWord] = useState(false);
 
   const taiChiTiet = useCallback(async (ma: string) => {
     setLoi(null);
@@ -102,6 +107,8 @@ export default function DotKiemTra() {
       setTuNgay(ct.tuNgay);
       setDenNgay(ct.denNgay);
       setHanPhucTra(ct.hanPhucTra);
+      setNgayLap(ct.ngayLap);
+      setTenCBLap(ct.tenCBLap);
       setPhanCong(ct.phanCongBan.length > 0 ? ct.phanCongBan : BAN_MAC_DINH);
     } catch (e) {
       setLoi(e instanceof LoiApi ? e.thongBao : "Không tải được chi tiết đợt kiểm tra");
@@ -144,6 +151,8 @@ export default function DotKiemTra() {
     setTuNgay(hom);
     setDenNgay(hom);
     setHanPhucTra(hom);
+    setNgayLap(hom);
+    setTenCBLap("");
     setPhanCong(
       BAN_MAC_DINH.map((b, i) => ({
         ...b,
@@ -205,17 +214,66 @@ export default function DotKiemTra() {
     }
   };
 
+  const duLieuIn = useMemo<DuLieuMB01>(() => {
+    const timCB = (ds: CanBoItem[], ma: string | null) => (ma ? (ds.find((c) => c.maCB === ma) ?? null) : null);
+    return {
+      soKH,
+      namHoc,
+      dotKT,
+      tuNgay,
+      denNgay,
+      hanPhucTra,
+      ngayLap,
+      tenCBLap,
+      ban: phanCong.map((b) => {
+        const bai = dsBai.find((x) => x.maBai === b.maBai);
+        return {
+          maBan: b.maBan,
+          tenBai: bai?.tenBai ?? b.tenBai,
+          diaDiem: bai?.diaDiem ?? b.diaDiem,
+          giamKhao: timCB(dsGiamKhao, b.maCBGiamKhao),
+          toTruong: timCB(dsToTruong, b.maCBToTruong),
+        };
+      }),
+    };
+  }, [soKH, namHoc, dotKT, tuNgay, denNgay, hanPhucTra, ngayLap, tenCBLap, phanCong, dsBai, dsGiamKhao, dsToTruong]);
+
+  const taiWord = async () => {
+    setDangXuatWord(true);
+    try {
+      const { taiWordMB01 } = await import("./wordMB01");
+      await taiWordMB01(duLieuIn, `MB01_${soKH || "KeHoachKiemTra"}`);
+    } catch {
+      setLoi("Không tạo được tệp Word MB01");
+    } finally {
+      setDangXuatWord(false);
+    }
+  };
+
   return (
-    <div className="space-y-4">
+    <div className="chi-in-mb01 space-y-4">
+      {/* Văn bản MB01: ẩn trên màn hình, chỉ hiện khi in (các phần còn lại bị ẩn khi in). */}
+      <div className="trang-mb01 hidden print:block">
+        <VanBanMB01 d={duLieuIn} />
+      </div>
       <PageHeader
         tieuDe="Đợt kiểm tra"
         moTa="Lập kế hoạch kiểm tra điều lệnh và phân công 4 bàn chấm"
         maBaoCao="MB01 rút gọn"
         chiXem={!duocSua}
         phu={
-          <Button type="button" onClick={() => window.print()} className="print:hidden">
-            In MB01
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              onClick={() => window.print()}
+              title="In văn bản MB01 (A4 dọc). Chọn máy in “Lưu dưới dạng PDF” để xuất PDF."
+            >
+              In / Lưu PDF
+            </Button>
+            <Button type="button" onClick={() => void taiWord()} disabled={dangXuatWord} title="Tải văn bản MB01 dạng Word (.docx) để chỉnh sửa">
+              {dangXuatWord ? "Đang tạo..." : "Tải Word"}
+            </Button>
+          </div>
         }
         nutChinh={
           <RoleGate quyen="KEHOACH.SUA">
