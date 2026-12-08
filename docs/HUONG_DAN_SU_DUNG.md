@@ -47,14 +47,14 @@ Hệ thống gồm **một ứng dụng thống nhất** với **hai chế độ
 
 | Nhóm vai trò (`MaVT`) | Hồ sơ (`HoSo`) | Tên đăng nhập | Mật khẩu | Phạm vi & Trang mặc định |
 | :--- | :--- | :--- | :--- | :--- |
-| Phòng Đào tạo (`VT03`) | `TroLy` | `troly_qh` | `TroLy@2026` | Lập đợt, chốt danh sách, giám sát, tính điểm, xét phúc tra → `/tong-quan` |
-| Phòng Đào tạo (`VT03`) | `TruongPhong` | `truongphong_dt` | `TruongPhong@2026` | Duyệt, khoá kết quả; xử lý cảnh báo DSS; còn lại chỉ xem → `/tong-quan` |
-| Phòng Đào tạo (`VT03`) | `QuanTri` | `quantri` | `QuanTri@2026` | Quản trị hệ thống; nghiệp vụ chỉ xem → `/tong-quan` |
-| Phòng Đào tạo (`VT03`) | `BanGiamDoc` | `bgd` | `BanGiamDoc@2026` | Toàn tiểu đoàn, chỉ xem và in → `/tong-quan` |
-| Phòng Đào tạo (`VT03`) | `ChiHuy` | `chihuy_d1`, `chihuy_c1`..`chihuy_c6` | `ChiHuy@2026` | Giới hạn đơn vị (`d1`, `c1..c6`) → `/tong-quan` |
-| Khoa QSC (`VT02`) | `MacDinh` | `giamkhao01`..`giamkhao08` | `GiamKhao@2026` | Chấm điểm tại Bàn chấm → `/tong-quan` |
-| Khoa QSC (`VT02`) | `ToTruong` | `totruong01`..`totruong04` | `ToTruong@2026` | Chấm, Xác nhận & Đồng bộ tại Bàn chấm → `/tong-quan` |
-| Học viên (`VT01`) | `MacDinh` | `HV0001`..`HV0450` | `HocVien@2026` | Chỉ dữ liệu của mình → `/ket-qua-cua-toi` |
+| Phòng Đào tạo (`VT03`) | `TroLy` | `troly` | `troly` | Lập đợt, chốt danh sách, giám sát, tính điểm, xét phúc tra → `/tong-quan` |
+| Phòng Đào tạo (`VT03`) | `TruongPhong` | `truongphong` | `truongphong` | Duyệt, khoá kết quả; xử lý cảnh báo DSS; còn lại chỉ xem → `/tong-quan` |
+| Phòng Đào tạo (`VT03`) | `QuanTri` | `quantri` | `quantri` | Quản trị hệ thống; nghiệp vụ chỉ xem → `/tong-quan` |
+| Phòng Đào tạo (`VT03`) | `BanGiamDoc` | `bgd` | `bgd` | Toàn tiểu đoàn, chỉ xem và in → `/tong-quan` |
+| Phòng Đào tạo (`VT03`) | `ChiHuy` | `chihuy_d1`, `chihuy_c1`..`chihuy_c6` | trùng tên đăng nhập | Giới hạn đơn vị (`d1`, `c1..c6`) → `/tong-quan` |
+| Khoa QSC (`VT02`) | `MacDinh` | `giamkhao01`..`giamkhao08` | trùng tên đăng nhập | Chấm điểm tại Bàn chấm → `/tong-quan` |
+| Khoa QSC (`VT02`) | `ToTruong` | `totruong01`..`totruong04` | trùng tên đăng nhập | Chấm, Xác nhận & Đồng bộ tại Bàn chấm → `/tong-quan` |
+| Học viên (`VT01`) | `MacDinh` | `HV0001`..`HV0450` | trùng tên đăng nhập | Chỉ dữ liệu của mình → `/ket-qua-cua-toi` |
 
 > **Phân quyền theo bộ phận (migration 019):** mỗi hồ sơ chỉ thao tác phần việc của mình; các màn khác hiện nhãn *Chỉ xem* và không có nút thao tác, máy chủ trả `403` nếu gọi API ngoài quyền. Trợ lý tính điểm nhưng không tự duyệt; Trưởng phòng ĐT duyệt.
 
@@ -78,14 +78,14 @@ Hệ thống gồm **một ứng dụng thống nhất** với **hai chế độ
 ```
 
 ### Bước 1 — Lập đợt kiểm tra (`MC-1`, Trợ lý Ban Quân huấn)
-1. Đăng nhập tài khoản `troly_qh` → vào **Đợt kiểm tra** (`/dot-kiem-tra`).
+1. Đăng nhập tài khoản `troly` → vào **Đợt kiểm tra** (`/dot-kiem-tra`).
 2. Nhập Số kế hoạch (vd: `KH2601`), Năm học, Đợt kiểm tra, Từ ngày – Đến ngày, Hạn nhận đơn phúc tra.
 3. Gán **Bãi kiểm tra**, **Giám khảo** và **Tổ trưởng** cho 4 bàn chấm `BAN01–BAN04`.
 4. Bấm **Lưu đợt kiểm tra** (hoặc **In MB01**).
 
 ### Bước 2 — Lập, đối chiếu danh sách & Xuất gói bàn chấm (`MC-2`, Chỉ huy đơn vị & Trợ lý)
 1. **Chỉ huy đại đội** (`chihuy_c1`..`chihuy_c6`) vào **Danh sách dự kiểm tra** (`/danh-sach`): hệ thống nạp sẵn danh sách học viên thuộc đại đội; đánh dấu *Kiểm tra bù* kèm lý do cho học viên vắng có phép, rồi bấm gửi đối chiếu.
-2. **Trợ lý Ban Quân huấn** (`troly_qh`) vào `/danh-sach`: kiểm tra trạng thái 6 đại đội `c1–c6`, đối chiếu quân số (có thể *Trả lại* kèm ghi chú hoặc *Chốt*).
+2. **Trợ lý Ban Quân huấn** (`troly`) vào `/danh-sach`: kiểm tra trạng thái 6 đại đội `c1–c6`, đối chiếu quân số (có thể *Trả lại* kèm ghi chú hoặc *Chốt*).
 3. Chọn bàn chấm (`BAN01`..`BAN04`) và bấm **Xuất gói danh mục cho bàn chấm** (hoặc tải tệp JSON dự phòng mang ra thao trường). *Gói không chứa ngày sinh học viên và có mã băm `maBam` chống sửa đổi.*
 
 ### Bước 3 — Chấm điểm ngoại tuyến tại sân tập (`BC-0` → `BC-2`, Khoa QSC)
@@ -111,11 +111,11 @@ Hệ thống gồm **một ứng dụng thống nhất** với **hai chế độ
 1. Vào **Giám sát bàn chấm** (`/giam-sat`): theo dõi các bàn được phân công cho đợt (*Trực tuyến*, *Mất kết nối* sau 3 phút không có tín hiệu; *Ngoại tuyến*/*Hỏng* do quản trị đặt ở Danh mục → Bàn chấm và được giữ nguyên) và tiến độ từng đại đội `c1–c6`. Nếu hai bàn chấm trùng một học viên trong cùng đợt/lần, hệ thống giữ phiếu xác nhận sớm hơn và đưa phiếu sau vào bảng **Phiếu xung đột** để trợ lý xử lý trước khi tính điểm.
 2. Vào **Kết quả đợt** (`/ket-qua`):
    - Kiểm tra dải trạng thái (không còn phiếu xung đột).
-   - Bấm nút chính theo đúng thứ tự: **Tính ĐTB & xếp loại** (trợ lý) → **Duyệt kết quả** (Trưởng phòng ĐT `truongphong_dt`) (khóa `KETQUA`, kích hoạt Trigger chặn sửa `TH1`) → **In MB03**.
+   - Bấm nút chính theo đúng thứ tự: **Tính ĐTB & xếp loại** (trợ lý) → **Duyệt kết quả** (Trưởng phòng ĐT `truongphong`) (khóa `KETQUA`, kích hoạt Trigger chặn sửa `TH1`) → **In MB03**.
    - Bấm vào từng dòng học viên để xem chi tiết 7 động tác và ảnh minh chứng (hệ thống tự kiểm lại SHA-256 tệp ảnh trên đĩa trước khi hiển thị — nếu ảnh bị tráo sẽ báo lỗi `409`, `TH3`; mọi lượt xem ảnh đều ghi vào `NHATKY_TRUYCAP`).
 
 ### Bước 6 — Học viên tra cứu kết quả (`MC-5`)
-- Đăng nhập bằng mã học viên (`HV0001` / `HocVien@2026`). Giao diện tối giản không thanh bên, tự mở trang **Kết quả của tôi** (`/ket-qua-cua-toi`) hiển thị ĐTB, xếp loại và chi tiết 7 động tác.
+- Đăng nhập bằng mã học viên (`HV0001` / `HV0001`). Giao diện tối giản không thanh bên, tự mở trang **Kết quả của tôi** (`/ket-qua-cua-toi`) hiển thị ĐTB, xếp loại và chi tiết 7 động tác.
 
 ### Bước 7 — Quản trị, Sao lưu & Kiểm tra toàn vẹn (`MC-0`, Quản trị viên)
 Đăng nhập `quantri` → **Quản trị** (`/quan-tri`) gồm 3 thẻ:

@@ -16,7 +16,6 @@ import { sha256 } from "../core/crypto.js";
 import { initDb, setDb, type Db } from "../core/db.js";
 import { DOT_HIEN_TAI } from "../seed/danh_muc.js";
 import { seedAll } from "../seed/seed_data.js";
-import { MAT_KHAU_MAU } from "../seed/tai_khoan.js";
 import { kyHex, layKhoaKy } from "./chu_ky.js";
 import { canonicalJson } from "./canonical.js";
 
@@ -213,7 +212,7 @@ async function chayKB5VaTH3(db: Db, mcDir: string): Promise<KetQuaKB> {
     // Đăng nhập Trợ lý để kiểm thử GET /api/minhchung/:maMC (TH3)
     const loginRes = await request(app)
       .post("/api/auth/login")
-      .send({ tenDangNhap: "troly_qh", matKhau: MAT_KHAU_MAU.troLy });
+      .send({ tenDangNhap: "troly", matKhau: "troly" });
     const cookie = loginRes.headers["set-cookie"]?.[0] ?? "";
 
     // Lấy 10 học viên c6 chưa có phiếu trong KH2601

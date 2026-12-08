@@ -50,33 +50,25 @@ export const QUYEN: Array<[string, string, string, "" | "C" | null, boolean, boo
 
 export type TaiKhoanMau = { tenDangNhap: string; matKhau: string; maCB?: string; maHV?: string; maVT: string; hoSo: HoSo; maDVPhamVi: string | null };
 
-export const MAT_KHAU_MAU = {
-  troLy: "TroLy@2026",
-  truongPhong: "TruongPhong@2026",
-  quanTri: "QuanTri@2026",
-  bgd: "BanGiamDoc@2026",
-  chiHuy: "ChiHuy@2026",
-  giamKhao: "GiamKhao@2026",
-  toTruong: "ToTruong@2026",
-  hocVien: "HocVien@2026",
-};
+/** Dữ liệu giả lập: mật khẩu mẫu = tên đăng nhập cho dễ nhớ khi demo (đổi ngay khi triển khai thật). */
+const mk = (tenDangNhap: string) => tenDangNhap;
 
 export function danhSachTaiKhoanCanBo(): TaiKhoanMau[] {
   const ds: TaiKhoanMau[] = [
-    { tenDangNhap: "troly_qh", matKhau: MAT_KHAU_MAU.troLy, maCB: "CB001", maVT: "VT03", hoSo: "TroLy", maDVPhamVi: null },
-    { tenDangNhap: "truongphong_dt", matKhau: MAT_KHAU_MAU.truongPhong, maCB: "CB002", maVT: "VT03", hoSo: "TruongPhong", maDVPhamVi: null },
-    { tenDangNhap: "quantri", matKhau: MAT_KHAU_MAU.quanTri, maCB: "CB003", maVT: "VT03", hoSo: "QuanTri", maDVPhamVi: null },
-    { tenDangNhap: "bgd", matKhau: MAT_KHAU_MAU.bgd, maCB: "CB004", maVT: "VT03", hoSo: "BanGiamDoc", maDVPhamVi: null },
-    { tenDangNhap: "chihuy_d1", matKhau: MAT_KHAU_MAU.chiHuy, maCB: "CB005", maVT: "VT03", hoSo: "ChiHuy", maDVPhamVi: MA_TIEU_DOAN },
+    { tenDangNhap: "troly", matKhau: mk("troly"), maCB: "CB001", maVT: "VT03", hoSo: "TroLy", maDVPhamVi: null },
+    { tenDangNhap: "truongphong", matKhau: mk("truongphong"), maCB: "CB002", maVT: "VT03", hoSo: "TruongPhong", maDVPhamVi: null },
+    { tenDangNhap: "quantri", matKhau: mk("quantri"), maCB: "CB003", maVT: "VT03", hoSo: "QuanTri", maDVPhamVi: null },
+    { tenDangNhap: "bgd", matKhau: mk("bgd"), maCB: "CB004", maVT: "VT03", hoSo: "BanGiamDoc", maDVPhamVi: null },
+    { tenDangNhap: "chihuy_d1", matKhau: mk("chihuy_d1"), maCB: "CB005", maVT: "VT03", hoSo: "ChiHuy", maDVPhamVi: MA_TIEU_DOAN },
   ];
-  DAI_DOI.forEach((c, i) => ds.push({ tenDangNhap: `chihuy_${c}`, matKhau: MAT_KHAU_MAU.chiHuy, maCB: `CB01${i + 1}`, maVT: "VT03", hoSo: "ChiHuy", maDVPhamVi: c }));
+  DAI_DOI.forEach((c, i) => ds.push({ tenDangNhap: `chihuy_${c}`, matKhau: mk(`chihuy_${c}`), maCB: `CB01${i + 1}`, maVT: "VT03", hoSo: "ChiHuy", maDVPhamVi: c }));
   for (let i = 1; i <= 8; i++) {
     const s = String(i).padStart(2, "0");
-    ds.push({ tenDangNhap: `giamkhao${s}`, matKhau: MAT_KHAU_MAU.giamKhao, maCB: `CB1${s}`, maVT: "VT02", hoSo: "MacDinh", maDVPhamVi: null });
+    ds.push({ tenDangNhap: `giamkhao${s}`, matKhau: mk(`giamkhao${s}`), maCB: `CB1${s}`, maVT: "VT02", hoSo: "MacDinh", maDVPhamVi: null });
   }
   for (let i = 1; i <= 4; i++) {
     const s = String(i).padStart(2, "0");
-    ds.push({ tenDangNhap: `totruong${s}`, matKhau: MAT_KHAU_MAU.toTruong, maCB: `CB2${s}`, maVT: "VT02", hoSo: "ToTruong", maDVPhamVi: null });
+    ds.push({ tenDangNhap: `totruong${s}`, matKhau: mk(`totruong${s}`), maCB: `CB2${s}`, maVT: "VT02", hoSo: "ToTruong", maDVPhamVi: null });
   }
   return ds;
 }
@@ -101,7 +93,7 @@ export async function seedTaiKhoan(db: Db, opts: { vong?: number; hocVien?: bool
   const ds = danhSachTaiKhoanCanBo();
   if (opts.hocVien !== false) {
     const hv = db.prepare("SELECT MaHV, MaDV FROM HOCVIEN ORDER BY MaHV").all() as Array<{ MaHV: string; MaDV: string }>;
-    for (const h of hv) ds.push({ tenDangNhap: h.MaHV, matKhau: MAT_KHAU_MAU.hocVien, maHV: h.MaHV, maVT: "VT01", hoSo: "MacDinh", maDVPhamVi: h.MaDV });
+    for (const h of hv) ds.push({ tenDangNhap: h.MaHV, matKhau: mk(h.MaHV), maHV: h.MaHV, maVT: "VT01", hoSo: "MacDinh", maDVPhamVi: h.MaDV });
   }
   // Băm song song trên threadpool của libuv.
   const bam = await Promise.all(ds.map((t) => bamMatKhau(t.matKhau, vong)));

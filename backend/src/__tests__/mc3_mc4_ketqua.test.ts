@@ -16,7 +16,7 @@ import { maKiemTraPhieu } from "../core/crypto.js";
 import type { Db } from "../core/db.js";
 import { seedDanhMuc } from "../seed/danh_muc.js";
 import { seedPhieuMau } from "../seed/phieu_mau.js";
-import { MAT_KHAU_MAU, seedTaiKhoan } from "../seed/tai_khoan.js";
+import { seedTaiKhoan } from "../seed/tai_khoan.js";
 import { datLaiGioiHan } from "../server_modules/m01_auth/router.js";
 import { taoDbTam } from "./helpers.js";
 
@@ -144,7 +144,7 @@ describe("PR-06 (MC-3): Giám sát bàn chấm và xử lý xung đột", () => 
     db.prepare("INSERT OR REPLACE INTO NHATKY_BAN (MaBan, ThoiDiem, TrangThai, SoLuotChoDongBo) VALUES ('BAN01', ?, 'Trực tuyến', 0)").run(moiDay);
     db.prepare("INSERT OR REPLACE INTO NHATKY_BAN (MaBan, ThoiDiem, TrangThai, SoLuotChoDongBo) VALUES ('BAN02', ?, 'Trực tuyến', 3)").run(quaHan);
 
-    const troLy = await dangNhap("troly_qh", MAT_KHAU_MAU.troLy);
+    const troLy = await dangNhap("troly", "troly");
     const res = await troLy.get(`/api/giam-sat?soKH=${SO_KH_TEST}`);
     expect(res.status).toBe(200);
     expect(res.body.theSo.xungDot).toBe(1);
@@ -162,7 +162,7 @@ describe("PR-06 (MC-3): Giám sát bàn chấm và xử lý xung đột", () => 
   });
 
   it("Chặn tính điểm (409 CON_XUNG_DOT) khi còn phiếu xung đột; xử lý xung đột thay thế thành công và giữ toàn vẹn MaKiemTra", async () => {
-    const troLy = await dangNhap("troly_qh", MAT_KHAU_MAU.troLy);
+    const troLy = await dangNhap("troly", "troly");
 
     // Còn xung đột -> POST /api/ket-qua/tinh phải trả 409
     const chanTinh = await troLy.post("/api/ket-qua/tinh").send({ soKH: SO_KH_TEST });
@@ -207,7 +207,7 @@ describe("PR-06 (MC-3): Giám sát bàn chấm và xử lý xung đột", () => 
 
 describe("PR-07 (MC-4, TH1, TH4): Tính ĐTB, duyệt MB03, trigger TH1 và phân quyền TH4", () => {
   it("Tính ĐTB & xếp loại -> duyệt kết quả -> khớp quét toàn vẹn m08_admin -> chặn tính lại 409", async () => {
-    const troLy = await dangNhap("troly_qh", MAT_KHAU_MAU.troLy);
+    const troLy = await dangNhap("troly", "troly");
 
     // Bàn còn lượt chờ gửi -> chưa tính được (CHO_DONG_BO); sau khi mọi bàn báo đã gửi hết lô thì tính được.
     const ts = nowIso(new Date(Date.now() + 1000)); // giờ máy, cùng dạng máy chủ ghi NHATKY_BAN
@@ -237,14 +237,14 @@ describe("PR-07 (MC-4, TH1, TH4): Tính ĐTB, duyệt MB03, trigger TH1 và phâ
     expect(hv2.phaiKTLai).toBe("C");
 
     // Học viên chưa thấy kết quả ở MC-5 trước khi duyệt
-    const hvAgent = await dangNhap("HV0001", MAT_KHAU_MAU.hocVien);
+    const hvAgent = await dangNhap("HV0001", "HV0001");
     const truocDuyet = await hvAgent.get(`/api/ket-qua/cua-toi?soKH=${SO_KH_TEST}`);
     expect(truocDuyet.status).toBe(200);
     expect(truocDuyet.body.ketQua).toBeNull();
 
     // Trợ lý tính nhưng không tự duyệt; Trưởng phòng ĐT duyệt và khoá (ma trận phân quyền 08/12/2026).
     expect((await troLy.post("/api/ket-qua/duyet").send({ soKH: SO_KH_TEST })).status).toBe(403);
-    const truongPhong = await dangNhap("truongphong_dt", MAT_KHAU_MAU.truongPhong);
+    const truongPhong = await dangNhap("truongphong", "truongphong");
     expect((await truongPhong.post("/api/ket-qua/tinh").send({ soKH: SO_KH_TEST })).status).toBe(403);
     const duyet = await truongPhong.post("/api/ket-qua/duyet").send({ soKH: SO_KH_TEST });
     expect(duyet.status).toBe(200);
@@ -263,7 +263,7 @@ describe("PR-07 (MC-4, TH1, TH4): Tính ĐTB, duyệt MB03, trigger TH1 và phâ
     expect(sauDuyet.body.ketQua.xepLoai).toBe("Khá");
 
     // Quét toàn vẹn m08_admin (TH2) phải báo hopLe = true cho cả PHIEUCHAM và KETQUA vừa tạo/duyệt
-    const quanTri = await dangNhap("quantri", MAT_KHAU_MAU.quanTri);
+    const quanTri = await dangNhap("quantri", "quantri");
     const quet = await quanTri.post("/api/quan-tri/quet-toan-ven");
     expect(quet.status).toBe(200);
     expect(quet.body.hopLe).toBe(true);
@@ -283,7 +283,7 @@ describe("PR-07 (MC-4, TH1, TH4): Tính ĐTB, duyệt MB03, trigger TH1 và phâ
 
   it("TH4: Phân quyền phạm vi cho ChiHuy, BanGiamDoc và VT01", async () => {
     // Chỉ huy c1: chỉ thấy HV0001 (c1-1), không thấy HV0146 (c3-1); không được tính/duyệt/giám sát
-    const chC1 = await dangNhap("chihuy_c1", MAT_KHAU_MAU.chiHuy);
+    const chC1 = await dangNhap("chihuy_c1", "chihuy_c1");
     const kqC1 = await chC1.get(`/api/ket-qua/bang?soKH=${SO_KH_TEST}`);
     expect(kqC1.status).toBe(200);
     expect(kqC1.body.danhSach.map((x: { maHV: string }) => x.maHV)).toEqual(["HV0001"]);
@@ -292,7 +292,7 @@ describe("PR-07 (MC-4, TH1, TH4): Tính ĐTB, duyệt MB03, trigger TH1 và phâ
     expect((await chC1.get("/api/giam-sat")).status).toBe(403);
 
     // Ban Giám đốc: thấy cả 2 học viên toàn tiểu đoàn, nhưng không được tính/duyệt/giám sát
-    const bgd = await dangNhap("bgd", MAT_KHAU_MAU.bgd);
+    const bgd = await dangNhap("bgd", "bgd");
     const kqBgd = await bgd.get(`/api/ket-qua/bang?soKH=${SO_KH_TEST}`);
     expect(kqBgd.status).toBe(200);
     expect(kqBgd.body.danhSach).toHaveLength(2);
@@ -300,7 +300,7 @@ describe("PR-07 (MC-4, TH1, TH4): Tính ĐTB, duyệt MB03, trigger TH1 và phâ
     expect((await bgd.post("/api/ket-qua/duyet").send({ soKH: SO_KH_TEST })).status).toBe(403);
 
     // Học viên VT01: chỉ thấy chính mình ở /api/ket-qua, không có quyền tính/duyệt
-    const hv = await dangNhap("HV0001", MAT_KHAU_MAU.hocVien);
+    const hv = await dangNhap("HV0001", "HV0001");
     const kqHv = await hv.get(`/api/ket-qua?soKH=${SO_KH_TEST}`);
     expect(kqHv.status).toBe(200);
     expect(kqHv.body.map((x: { maHV: string }) => x.maHV)).toEqual(["HV0001"]);
