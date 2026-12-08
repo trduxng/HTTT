@@ -1,10 +1,43 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { VitePWA } from "vite-plugin-pwa";
 
 // Mọi tài nguyên đóng gói cục bộ, không CDN. Khi dev, /api chuyển tới máy chủ tiểu đoàn (cổng 3000).
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      registerType: "autoUpdate",
+      includeAssets: ["icon.svg"],
+      manifest: {
+        name: "Bàn chấm Điều lệnh - Tiểu đoàn",
+        short_name: "Bàn chấm ĐL",
+        description: "Chấm điểm điều lệnh đội ngũ ngoại tuyến tại thao trường (PWA + IndexedDB)",
+        lang: "vi",
+        start_url: "/ban-cham",
+        scope: "/",
+        display: "standalone",
+        background_color: "#f8fafc",
+        theme_color: "#1e3a8a",
+        icons: [
+          {
+            src: "/icon.svg",
+            sizes: "any",
+            type: "image/svg+xml",
+            purpose: "any maskable",
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
+        navigateFallback: "/index.html",
+        navigateFallbackDenylist: [/^\/api\//],
+        cleanupOutdatedCaches: true,
+      },
+    }),
+  ],
   server: {
     port: 5173,
     proxy: { "/api": { target: "http://localhost:3000" } },
