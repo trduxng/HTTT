@@ -15,4 +15,8 @@ body { @apply bg-slate-100 text-slate-900 antialiased; }
   .khung-in { display: block !important; height: auto !important; }
   .vung-in { overflow: visible !important; padding: 0 !important; }
   @page { size: A4 landscape; margin: 12mm; }
+  /* MB01 in theo thể thức văn bản: A4 dọc, lề trái 3 cm. */
+  @page mb01 { size: A4 portrait; margin: 20mm 15mm 20mm 30mm; }
+  .trang-mb01 { page: mb01; }
+  .chi-in-mb01 > :not(.trang-mb01) { display: none !important; }
 }
