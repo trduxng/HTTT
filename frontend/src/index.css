@@ -1,12 +1,19 @@
 @import "tailwindcss";
 
-/* Phông hệ thống, không tải phông ngoài (chạy ngoại tuyến). */
+/* Phông hệ thống & bảng màu Học viện Kỹ thuật Quân sự (MTA) — 100% ngoại tuyến. */
 @theme {
   --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-mta-green: #0b5d38;
+  --color-mta-green-dark: #072b1c;
+  --color-mta-gold: #d4a017;
+  --color-mta-red: #b91c1c;
 }
 
 html, body, #root { height: 100%; }
-body { @apply bg-slate-100 text-slate-900 antialiased; }
+body {
+  background-color: #f3f5f4;
+  @apply text-slate-900 antialiased;
+}
 
 /* In ấn (MB01, MB03, báo cáo): bỏ thanh bên, thanh trên; nội dung trải đủ các trang, nền trắng. */
 @media print {

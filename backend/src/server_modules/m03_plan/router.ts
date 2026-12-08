@@ -4,7 +4,17 @@ import { Router } from "express";
 import { requireAuth, requireQuyen } from "../../core/auth.js";
 import { getDb } from "../../core/db.js";
 import { duLieuSai } from "../../core/errors.js";
-import { capNhatKeHoach, chiTietKeHoach, danhSachKeHoach, taoKeHoach, type KeHoachInput, type PhanCongBanInput } from "./service.js";
+import { requireDayDu } from "../m05_result_appeal/phuc_tra.js";
+import {
+  capNhatChiTietGD2,
+  capNhatKeHoach,
+  chiTietKeHoach,
+  danhSachKeHoach,
+  taoKeHoach,
+  type ChiTietGD2Input,
+  type KeHoachInput,
+  type PhanCongBanInput,
+} from "./service.js";
 
 function docPhanCong(raw: unknown): PhanCongBanInput[] | undefined {
   if (raw === undefined) return undefined;
@@ -62,6 +72,50 @@ export function m03Plan(): Router {
     try {
       const body = docBodyKeHoach(req.body);
       const kq = capNhatKeHoach(getDb(), req.nd!, String(req.params.soKH), body);
+      res.json(kq);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  /** Mở rộng Giai đoạn 2: lưu LICHKIEMTRA, CHITIEU_HUANLUYEN, KEHOACH_LUYENTAP (ẩn 404 ở thu-nghiem). */
+  r.put("/ke-hoach/:soKH/chi-tiet-gd2", requireDayDu, requireAuth, requireQuyen("KEHOACH.SUA"), (req, res, next) => {
+    try {
+      const b = (req.body ?? {}) as Record<string, unknown>;
+      const input: ChiTietGD2Input = {};
+      if (Array.isArray(b.lichKiemTra)) {
+        input.lichKiemTra = b.lichKiemTra.map((x) => {
+          const o = (x ?? {}) as Record<string, unknown>;
+          return {
+            maDV: typeof o.maDV === "string" ? o.maDV.trim() : "",
+            ngayKT: typeof o.ngayKT === "string" ? o.ngayKT.trim() : "",
+            buoi: typeof o.buoi === "string" ? o.buoi.trim() : "",
+            maBai: typeof o.maBai === "string" ? o.maBai.trim() : "",
+          };
+        });
+      }
+      if (Array.isArray(b.chiTieu)) {
+        input.chiTieu = b.chiTieu.map((x) => {
+          const o = (x ?? {}) as Record<string, unknown>;
+          return {
+            maDV: typeof o.maDV === "string" ? o.maDV.trim() : "",
+            tyLeDatKH: Number(o.tyLeDatKH),
+            tyLeKhaGioiKH: Number(o.tyLeKhaGioiKH),
+          };
+        });
+      }
+      if (Array.isArray(b.keHoachLuyenTap)) {
+        input.keHoachLuyenTap = b.keHoachLuyenTap.map((x) => {
+          const o = (x ?? {}) as Record<string, unknown>;
+          return {
+            maDV: typeof o.maDV === "string" ? o.maDV.trim() : "",
+            thang: typeof o.thang === "string" ? o.thang.trim() : "",
+            soBuoiKH: Number(o.soBuoiKH),
+            soLuotKH: Number(o.soLuotKH),
+          };
+        });
+      }
+      const kq = capNhatChiTietGD2(getDb(), req.nd!, String(req.params.soKH), input);
       res.json(kq);
     } catch (e) {
       next(e);

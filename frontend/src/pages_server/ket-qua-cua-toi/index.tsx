@@ -204,7 +204,7 @@ export default function KetQuaCuaToi() {
 
       {the === "luyen-tap" ? (
         dsLuyenTap.length === 0 ? (
-          <EmptyState tieuDe="Chưa có phiếu nhận xét luyện tập" moTa="Phiếu nhận xét MB07 của cán bộ hướng dẫn sẽ hiển thị tại đây." />
+          <EmptyState tieuDe="Chưa có phiếu nhận xét luyện tập" moTa="Phiếu nhận xét luyện tập của cán bộ hướng dẫn sẽ hiển thị tại đây." />
         ) : (
           <div className="space-y-3">
             {dsLuyenTap.map((p) => (
@@ -300,7 +300,7 @@ export default function KetQuaCuaToi() {
           </Card>
 
           {kq.phucTra && kq.phucTra.length > 0 && (
-            <Card tieuDe="Phiếu trả lời phúc tra (MB05)">
+            <Card tieuDe="Phiếu trả lời phúc tra">
               <DataTable<PhucTraCuaToi>
                 khoa={(r) => r.soDon}
                 dong={kq.phucTra}
@@ -308,7 +308,7 @@ export default function KetQuaCuaToi() {
                   { tieuDe: "Số đơn", o: (r) => <span className="font-mono text-xs">{r.soDon}</span> },
                   { tieuDe: "Ngày nộp", o: (r) => fmtNgay(r.ngayNop) },
                   { tieuDe: "Trạng thái", o: (r) => <StatusBadge mau={r.trangThai === "Đã xử lý" ? "xanh" : r.trangThai === "Chờ phúc tra" ? "vang" : "xam"}>{r.trangThai}</StatusBadge> },
-                  { tieuDe: "Số phiếu MB05", o: (r) => r.soPTL ?? "–" },
+                  { tieuDe: "Số phiếu trả lời", o: (r) => r.soPTL ?? "–" },
                   { tieuDe: "Kết luận", o: (r) => r.ketLuan ?? r.lyDoKhongXet ?? "Chờ giải quyết" },
                 ]}
               />

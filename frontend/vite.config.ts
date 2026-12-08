@@ -10,18 +10,24 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["icon.svg"],
+      includeAssets: ["icon.svg", "logo-mta.png", "mta-campus.jpg"],
       manifest: {
-        name: "Bàn chấm · Hệ thống Quản lý kiểm tra Điều lệnh cấp Tiểu đoàn",
-        short_name: "Bàn chấm ĐL",
+        name: "Học viện KTQS · Bàn chấm Điều lệnh cấp Tiểu đoàn",
+        short_name: "MTA Điều lệnh",
         description: "Chấm điểm điều lệnh đội ngũ ngoại tuyến tại thao trường (PWA + IndexedDB)",
         lang: "vi",
         start_url: "/ban-cham",
         scope: "/",
         display: "standalone",
-        background_color: "#f8fafc",
-        theme_color: "#1e3a8a",
+        background_color: "#f3f5f4",
+        theme_color: "#0B432B",
         icons: [
+          {
+            src: "/logo-mta.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any",
+          },
           {
             src: "/icon.svg",
             sizes: "any",
@@ -31,7 +37,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,jpg,ico,woff2}"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,

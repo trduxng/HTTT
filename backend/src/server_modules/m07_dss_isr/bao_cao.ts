@@ -29,6 +29,8 @@ export function baoCaoRouter(): Router {
         .prepare(
           `SELECT dd.MaDV AS maDV, dd.TenDV AS tenDV,
                   COUNT(DISTINCT hv.MaHV) AS quanSo,
+                  COUNT(DISTINCT CASE WHEN ctd.TrangThai = 'Dự kiểm tra' THEN hv.MaHV END) AS duKT,
+                  COUNT(DISTINCT CASE WHEN ctd.TrangThai = 'Kiểm tra bù' THEN hv.MaHV END) AS vang,
                   COUNT(DISTINCT CASE WHEN kq.MaHV IS NOT NULL THEN hv.MaHV END) AS daCoKetQua,
                   SUM(CASE WHEN kq.MaXL = 'XL01' THEN 1 ELSE 0 END) AS gioi,
                   SUM(CASE WHEN kq.MaXL = 'XL02' THEN 1 ELSE 0 END) AS kha,
@@ -40,16 +42,20 @@ export function baoCaoRouter(): Router {
              FROM HOCVIEN hv
              JOIN DONVI dv ON dv.MaDV = hv.MaDV
              JOIN DONVI dd ON dd.MaDV = CASE WHEN dv.CapDV = 'Lớp' THEN dv.MaDVCapTren ELSE dv.MaDV END
+             LEFT JOIN DSDUKIEMTRA ds ON ds.SoKH = ? AND ds.MaDV = dd.MaDV
+             LEFT JOIN CT_DSDUKIEMTRA ctd ON ctd.SoDS = ds.SoDS AND ctd.MaHV = hv.MaHV
              LEFT JOIN KETQUA kq ON kq.SoKH = ? AND kq.MaHV = hv.MaHV
              LEFT JOIN CHITIEU_HUANLUYEN ct ON ct.SoKH = ? AND ct.MaDV = dd.MaDV
             WHERE ${sc.where}
             GROUP BY dd.MaDV, dd.TenDV, ct.TyLeDatKH, ct.TyLeKhaGioiKH
             ORDER BY dd.MaDV`,
         )
-        .all(dot.SoKH, dot.SoKH, ...sc.params) as Array<{
+        .all(dot.SoKH, dot.SoKH, dot.SoKH, ...sc.params) as Array<{
         maDV: string;
         tenDV: string;
         quanSo: number;
+        duKT: number;
+        vang: number;
         daCoKetQua: number;
         gioi: number;
         kha: number;
@@ -75,9 +81,33 @@ export function baoCaoRouter(): Router {
       });
 
       const tongQuanSo = donVi.reduce((s, d) => s + d.quanSo, 0);
+      const tongVang = donVi.reduce((s, d) => s + d.vang, 0);
       const tongKQ = donVi.reduce((s, d) => s + d.daCoKetQua, 0);
       const tongDat = donVi.reduce((s, d) => s + d.gioi + d.kha + d.dat, 0);
       const tongKG = donVi.reduce((s, d) => s + d.gioi + d.kha, 0);
+
+      // Mục II (MB08): Tình hình phúc tra của đợt theo phạm vi đơn vị.
+      const ptRow = db
+        .prepare(
+          `SELECT COUNT(DISTINCT dpt.SoDon) AS soDonNhan,
+                  COUNT(DISTINCT CASE WHEN dpt.TrangThai <> 'Không xem xét' THEN dpt.SoDon END) AS soDonHopLe,
+                  COUNT(DISTINCT CASE WHEN dpt.TrangThai = 'Không xem xét' THEN dpt.SoDon END) AS soKhongXemXet,
+                  COUNT(DISTINCT CASE WHEN dpt.TrangThai = 'Chờ phúc tra' THEN dpt.SoDon END) AS soChoPhucTra,
+                  COUNT(DISTINCT CASE WHEN ptl.KetLuan = 'Giữ nguyên' THEN dpt.SoDon END) AS soGiuNguyen,
+                  COUNT(DISTINCT CASE WHEN ptl.KetLuan = 'Điều chỉnh' THEN dpt.SoDon END) AS soDieuChinh
+             FROM DONPHUCTRA dpt
+             JOIN HOCVIEN hv ON hv.MaHV = dpt.MaHV
+             LEFT JOIN PHIEUTRALOI ptl ON ptl.SoDon = dpt.SoDon
+            WHERE dpt.SoKH = ? AND ${sc.where}`,
+        )
+        .get(dot.SoKH, ...sc.params) as {
+        soDonNhan: number;
+        soDonHopLe: number;
+        soKhongXemXet: number;
+        soChoPhucTra: number;
+        soGiuNguyen: number;
+        soDieuChinh: number;
+      };
 
       res.json({
         mau: "MB08",
@@ -85,11 +115,20 @@ export function baoCaoRouter(): Router {
         dsDot: ds.map((d) => ({ soKH: d.SoKH, nhan: `${d.SoKH} · Đợt ${d.DotKT} năm học ${d.NamHoc}` })),
         tongHop: {
           tongQuanSo,
+          tongVang,
           tongKQ,
           tyLeDat: tongKQ > 0 ? Math.round((tongDat / tongKQ) * 1000) / 10 : 0,
           tyLeKhaGioi: tongKQ > 0 ? Math.round((tongKG / tongKQ) * 1000) / 10 : 0,
         },
         donVi,
+        phucTra: {
+          soDonNhan: ptRow?.soDonNhan ?? 0,
+          soDonHopLe: ptRow?.soDonHopLe ?? 0,
+          soKhongXemXet: ptRow?.soKhongXemXet ?? 0,
+          soChoPhucTra: ptRow?.soChoPhucTra ?? 0,
+          soGiuNguyen: ptRow?.soGiuNguyen ?? 0,
+          soDieuChinh: ptRow?.soDieuChinh ?? 0,
+        },
       });
     } catch (e) {
       next(e);

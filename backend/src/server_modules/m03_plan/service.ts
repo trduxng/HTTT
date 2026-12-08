@@ -309,6 +309,9 @@ export function chiTietKeHoach(db: Db, soKH: string) {
   };
 
   if (phamVi() === "day-du") {
+    kq.dsDaiDoi = db
+      .prepare("SELECT MaDV AS maDV, TenDV AS tenDV FROM DONVI WHERE CapDV = 'Đại đội' ORDER BY MaDV")
+      .all();
     kq.lichKiemTra = db
       .prepare(
         `SELECT l.MaDV AS maDV, d.TenDV AS tenDV, l.NgayKT AS ngayKT, l.Buoi AS buoi, l.MaBai AS maBai, b.TenBai AS tenBai
@@ -327,6 +330,16 @@ export function chiTietKeHoach(db: Db, soKH: string) {
           ORDER BY c.MaDV`,
       )
       .all(soKH);
+    const thangMacDinh = row.TuNgay.slice(0, 7);
+    kq.thangLuyenTap = thangMacDinh;
+    kq.keHoachLuyenTap = db
+      .prepare(
+        `SELECT k.MaKHLT AS maKHLT, k.MaDV AS maDV, d.TenDV AS tenDV, k.Thang AS thang, k.SoBuoiKH AS soBuoiKH, k.SoLuotKH AS soLuotKH
+           FROM KEHOACH_LUYENTAP k JOIN DONVI d ON d.MaDV = k.MaDV
+          WHERE k.Thang = ?
+          ORDER BY k.MaDV`,
+      )
+      .all(thangMacDinh);
   }
   return kq;
 }
@@ -416,6 +429,151 @@ export function capNhatKeHoach(db: Db, nd: NguoiDungPhien, soKH: string, input: 
 
     if (input.phanCongBan && input.phanCongBan.length > 0) {
       luuPhanCongBan(db, soKH, input.phanCongBan, nd.maND);
+    }
+  })();
+
+  return chiTietKeHoach(db, soKH);
+}
+
+export interface LichKiemTraInput {
+  maDV: string;
+  ngayKT: string;
+  buoi: string;
+  maBai: string;
+}
+
+export interface ChiTieuInput {
+  maDV: string;
+  tyLeDatKH: number;
+  tyLeKhaGioiKH: number;
+}
+
+export interface KeHoachLuyenTapInput {
+  maDV: string;
+  thang: string;
+  soBuoiKH: number;
+  soLuotKH: number;
+}
+
+export interface ChiTietGD2Input {
+  lichKiemTra?: LichKiemTraInput[];
+  chiTieu?: ChiTieuInput[];
+  keHoachLuyenTap?: KeHoachLuyenTapInput[];
+}
+
+/**
+ * Lưu phần mở rộng Giai đoạn 2 của MC-1: lịch kiểm tra theo đại đội, chỉ tiêu huấn luyện và kế hoạch luyện tập tháng.
+ * Chỉ gọi được khi HTTT_PHAM_VI=day-du (router chặn 404 ở thu-nghiem).
+ */
+export function capNhatChiTietGD2(db: Db, nd: NguoiDungPhien, soKH: string, input: ChiTietGD2Input) {
+  const kh = db.prepare("SELECT SoKH, TuNgay, DenNgay FROM KEHOACH WHERE SoKH = ?").get(soKH) as
+    | { SoKH: string; TuNgay: string; DenNgay: string }
+    | undefined;
+  if (!kh) throw khongTimThay("đợt kiểm tra");
+
+  const validDV = new Set(
+    (db.prepare("SELECT MaDV FROM DONVI WHERE CapDV = 'Đại đội'").all() as Array<{ MaDV: string }>).map((r) => r.MaDV),
+  );
+  const validBai = new Set(
+    (db.prepare("SELECT MaBai FROM BAIKIEMTRA").all() as Array<{ MaBai: string }>).map((r) => r.MaBai),
+  );
+
+  db.transaction(() => {
+    if (input.lichKiemTra) {
+      const stmtCu = db.prepare("SELECT NgayKT, Buoi, MaBai FROM LICHKIEMTRA WHERE SoKH = ? AND MaDV = ?");
+      const upsert = db.prepare(
+        `INSERT INTO LICHKIEMTRA (SoKH, MaDV, NgayKT, Buoi, MaBai) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(SoKH, MaDV) DO UPDATE SET NgayKT = excluded.NgayKT, Buoi = excluded.Buoi, MaBai = excluded.MaBai`,
+      );
+      for (const item of input.lichKiemTra) {
+        if (!validDV.has(item.maDV)) throw duLieuSai(`Đơn vị ${item.maDV} không phải đại đội hợp lệ`);
+        kiemTraNgay(item.ngayKT, `Ngày kiểm tra (${item.maDV})`);
+        if (item.buoi !== "Sáng" && item.buoi !== "Chiều") {
+          throw duLieuSai(`Buổi kiểm tra của ${item.maDV} phải là Sáng hoặc Chiều`);
+        }
+        if (!validBai.has(item.maBai)) throw duLieuSai(`Bãi kiểm tra ${item.maBai} không tồn tại`);
+        const cu = stmtCu.get(soKH, item.maDV);
+        upsert.run(soKH, item.maDV, item.ngayKT, item.buoi, item.maBai);
+        ghiThayDoi(
+          db,
+          "LICHKIEMTRA",
+          `${soKH}:${item.maDV}`,
+          "Lich",
+          cu ? JSON.stringify(cu) : null,
+          JSON.stringify({ NgayKT: item.ngayKT, Buoi: item.buoi, MaBai: item.maBai }),
+          nd.maND,
+          `Cập nhật lịch kiểm tra đợt ${soKH}`,
+        );
+      }
+    }
+
+    if (input.chiTieu) {
+      const stmtCu = db.prepare("SELECT TyLeDatKH, TyLeKhaGioiKH FROM CHITIEU_HUANLUYEN WHERE SoKH = ? AND MaDV = ?");
+      const upsert = db.prepare(
+        `INSERT INTO CHITIEU_HUANLUYEN (SoKH, MaDV, TyLeDatKH, TyLeKhaGioiKH) VALUES (?, ?, ?, ?)
+         ON CONFLICT(SoKH, MaDV) DO UPDATE SET TyLeDatKH = excluded.TyLeDatKH, TyLeKhaGioiKH = excluded.TyLeKhaGioiKH`,
+      );
+      for (const item of input.chiTieu) {
+        if (!validDV.has(item.maDV)) throw duLieuSai(`Đơn vị ${item.maDV} không phải đại đội hợp lệ`);
+        if (!Number.isFinite(item.tyLeDatKH) || item.tyLeDatKH < 0 || item.tyLeDatKH > 100) {
+          throw duLieuSai(`Chỉ tiêu đạt (${item.maDV}) phải nằm trong 0–100%`);
+        }
+        if (!Number.isFinite(item.tyLeKhaGioiKH) || item.tyLeKhaGioiKH < 0 || item.tyLeKhaGioiKH > 100) {
+          throw duLieuSai(`Chỉ tiêu khá/giỏi (${item.maDV}) phải nằm trong 0–100%`);
+        }
+        if (item.tyLeKhaGioiKH > item.tyLeDatKH) {
+          throw duLieuSai(`Chỉ tiêu khá/giỏi (${item.maDV}) không được lớn hơn chỉ tiêu đạt`);
+        }
+        const cu = stmtCu.get(soKH, item.maDV);
+        upsert.run(soKH, item.maDV, item.tyLeDatKH, item.tyLeKhaGioiKH);
+        ghiThayDoi(
+          db,
+          "CHITIEU_HUANLUYEN",
+          `${soKH}:${item.maDV}`,
+          "ChiTieu",
+          cu ? JSON.stringify(cu) : null,
+          JSON.stringify({ TyLeDatKH: item.tyLeDatKH, TyLeKhaGioiKH: item.tyLeKhaGioiKH }),
+          nd.maND,
+          `Cập nhật chỉ tiêu huấn luyện đợt ${soKH}`,
+        );
+      }
+    }
+
+    if (input.keHoachLuyenTap) {
+      const stmtTim = db.prepare("SELECT MaKHLT, SoBuoiKH, SoLuotKH FROM KEHOACH_LUYENTAP WHERE MaDV = ? AND Thang = ?");
+      const stmtUpd = db.prepare("UPDATE KEHOACH_LUYENTAP SET SoBuoiKH = ?, SoLuotKH = ? WHERE MaKHLT = ?");
+      const stmtIns = db.prepare(
+        "INSERT INTO KEHOACH_LUYENTAP (MaKHLT, MaDV, Thang, SoBuoiKH, SoLuotKH) VALUES (?, ?, ?, ?, ?)",
+      );
+      for (const item of input.keHoachLuyenTap) {
+        if (!validDV.has(item.maDV)) throw duLieuSai(`Đơn vị ${item.maDV} không phải đại đội hợp lệ`);
+        if (!/^\d{4}-\d{2}$/.test(item.thang)) throw duLieuSai(`Tháng kế hoạch (${item.maDV}) phải có dạng YYYY-MM`);
+        if (!Number.isInteger(item.soBuoiKH) || item.soBuoiKH < 0 || item.soBuoiKH > 100) {
+          throw duLieuSai(`Số buổi kế hoạch (${item.maDV}) phải là số nguyên 0–100`);
+        }
+        if (!Number.isInteger(item.soLuotKH) || item.soLuotKH < 0 || item.soLuotKH > 5000) {
+          throw duLieuSai(`Số lượt kế hoạch (${item.maDV}) phải là số nguyên 0–5000`);
+        }
+        const cu = stmtTim.get(item.maDV, item.thang) as
+          | { MaKHLT: string; SoBuoiKH: number; SoLuotKH: number }
+          | undefined;
+        const maKHLT = cu?.MaKHLT ?? `KHLT_${item.maDV}_${item.thang.replace("-", "")}`;
+        if (cu) {
+          stmtUpd.run(item.soBuoiKH, item.soLuotKH, cu.MaKHLT);
+        } else {
+          stmtIns.run(maKHLT, item.maDV, item.thang, item.soBuoiKH, item.soLuotKH);
+        }
+        ghiThayDoi(
+          db,
+          "KEHOACH_LUYENTAP",
+          maKHLT,
+          "KeHoach",
+          cu ? JSON.stringify({ SoBuoiKH: cu.SoBuoiKH, SoLuotKH: cu.SoLuotKH }) : null,
+          JSON.stringify({ Thang: item.thang, SoBuoiKH: item.soBuoiKH, SoLuotKH: item.soLuotKH }),
+          nd.maND,
+          `Cập nhật kế hoạch luyện tập tháng ${item.thang}`,
+        );
+      }
     }
   })();
 

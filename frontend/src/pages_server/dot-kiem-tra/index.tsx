@@ -46,9 +46,19 @@ type DanhSachRes = {
   phamVi: "thu-nghiem" | "day-du";
 };
 
+type DaiDoiItem = { maDV: string; tenDV: string };
+type LichKiemTraItem = { maDV: string; tenDV: string; ngayKT: string; buoi: "Sáng" | "Chiều"; maBai: string };
+type ChiTieuItem = { maDV: string; tenDV: string; tyLeDatKH: number; tyLeKhaGioiKH: number };
+type KeHoachLuyenTapItem = { maDV: string; tenDV: string; thang: string; soBuoiKH: number; soLuotKH: number };
+
 type ChiTietRes = KeHoachItem & {
   phanCongBan: PhanCongBan[];
   phamVi: "thu-nghiem" | "day-du";
+  dsDaiDoi?: DaiDoiItem[];
+  lichKiemTra?: LichKiemTraItem[];
+  chiTieu?: ChiTieuItem[];
+  thangLuyenTap?: string;
+  keHoachLuyenTap?: KeHoachLuyenTapItem[];
 };
 
 const fmtNgay = (s: string) => (s ? s.split("-").reverse().join("/") : "");
@@ -94,26 +104,82 @@ export default function DotKiemTra() {
   const [tenCBLap, setTenCBLap] = useState("");
   const [dangXuatWord, setDangXuatWord] = useState(false);
 
-  const taiChiTiet = useCallback(async (ma: string) => {
-    setLoi(null);
-    setThongBao(null);
-    try {
-      const ct = await api<ChiTietRes>(`/ke-hoach/${encodeURIComponent(ma)}`);
-      setCheDoMoi(false);
-      setSoKHDangChon(ct.soKH);
-      setSoKH(ct.soKH);
-      setNamHoc(ct.namHoc);
-      setDotKT(String(ct.dotKT));
-      setTuNgay(ct.tuNgay);
-      setDenNgay(ct.denNgay);
-      setHanPhucTra(ct.hanPhucTra);
-      setNgayLap(ct.ngayLap);
-      setTenCBLap(ct.tenCBLap);
-      setPhanCong(ct.phanCongBan.length > 0 ? ct.phanCongBan : BAN_MAC_DINH);
-    } catch (e) {
-      setLoi(e instanceof LoiApi ? e.thongBao : "Không tải được chi tiết đợt kiểm tra");
+  // Phần mở rộng GĐ2 (chỉ hiển thị & thao tác khi HTTT_PHAM_VI=day-du; ẩn 100% khi thu-nghiem).
+  const [phamVi, setPhamVi] = useState<"thu-nghiem" | "day-du">("thu-nghiem");
+  const [lichKiemTra, setLichKiemTra] = useState<LichKiemTraItem[]>([]);
+  const [chiTieu, setChiTieu] = useState<ChiTieuItem[]>([]);
+  const [thangLuyenTap, setThangLuyenTap] = useState("");
+  const [keHoachLuyenTap, setKeHoachLuyenTap] = useState<KeHoachLuyenTapItem[]>([]);
+  const [dangLuuGD2, setDangLuuGD2] = useState(false);
+
+  const napGD2 = useCallback((ct: ChiTietRes, dsBaiHienTai: BaiItem[]) => {
+    setPhamVi(ct.phamVi);
+    if (ct.phamVi !== "day-du") {
+      setLichKiemTra([]);
+      setChiTieu([]);
+      setKeHoachLuyenTap([]);
+      return;
     }
+    const dds = ct.dsDaiDoi ?? [];
+    const baiMacDinh = dsBaiHienTai[0]?.maBai ?? "BAI01";
+    const thang = ct.thangLuyenTap ?? ct.tuNgay.slice(0, 7);
+    setThangLuyenTap(thang);
+    const lichMap = new Map((ct.lichKiemTra ?? []).map((x) => [x.maDV, x]));
+    const ctMap = new Map((ct.chiTieu ?? []).map((x) => [x.maDV, x]));
+    const khltMap = new Map((ct.keHoachLuyenTap ?? []).map((x) => [x.maDV, x]));
+
+    setLichKiemTra(
+      dds.map((dd, i) => {
+        const ex = lichMap.get(dd.maDV);
+        return (
+          ex ?? {
+            maDV: dd.maDV,
+            tenDV: dd.tenDV,
+            ngayKT: ct.tuNgay,
+            buoi: i % 2 === 0 ? "Sáng" : "Chiều",
+            maBai: dsBaiHienTai[i < 3 ? 0 : 1]?.maBai ?? baiMacDinh,
+          }
+        );
+      }),
+    );
+    setChiTieu(
+      dds.map((dd) => {
+        const ex = ctMap.get(dd.maDV);
+        return ex ?? { maDV: dd.maDV, tenDV: dd.tenDV, tyLeDatKH: 90, tyLeKhaGioiKH: 60 };
+      }),
+    );
+    setKeHoachLuyenTap(
+      dds.map((dd) => {
+        const ex = khltMap.get(dd.maDV);
+        return ex ?? { maDV: dd.maDV, tenDV: dd.tenDV, thang, soBuoiKH: 6, soLuotKH: 400 };
+      }),
+    );
   }, []);
+
+  const taiChiTiet = useCallback(
+    async (ma: string, dsBaiRef?: BaiItem[]) => {
+      setLoi(null);
+      setThongBao(null);
+      try {
+        const ct = await api<ChiTietRes>(`/ke-hoach/${encodeURIComponent(ma)}`);
+        setCheDoMoi(false);
+        setSoKHDangChon(ct.soKH);
+        setSoKH(ct.soKH);
+        setNamHoc(ct.namHoc);
+        setDotKT(String(ct.dotKT));
+        setTuNgay(ct.tuNgay);
+        setDenNgay(ct.denNgay);
+        setHanPhucTra(ct.hanPhucTra);
+        setNgayLap(ct.ngayLap);
+        setTenCBLap(ct.tenCBLap);
+        setPhanCong(ct.phanCongBan.length > 0 ? ct.phanCongBan : BAN_MAC_DINH);
+        napGD2(ct, dsBaiRef ?? dsBai);
+      } catch (e) {
+        setLoi(e instanceof LoiApi ? e.thongBao : "Không tải được chi tiết đợt kiểm tra");
+      }
+    },
+    [dsBai, napGD2],
+  );
 
   const taiDanhSach = useCallback(
     async (chonMa?: string) => {
@@ -124,8 +190,9 @@ export default function DotKiemTra() {
         setDsBai(res.dsBai);
         setDsGiamKhao(res.dsGiamKhao);
         setDsToTruong(res.dsToTruong);
+        setPhamVi(res.phamVi);
         const ma = chonMa ?? res.danhSach[0]?.soKH;
-        if (ma) await taiChiTiet(ma);
+        if (ma) await taiChiTiet(ma, res.dsBai);
       } catch (e) {
         setLoi(e instanceof LoiApi ? e.thongBao : "Không tải được danh sách đợt kiểm tra");
       } finally {
@@ -242,11 +309,48 @@ export default function DotKiemTra() {
     setDangXuatWord(true);
     try {
       const { taiWordMB01 } = await import("./wordMB01");
-      await taiWordMB01(duLieuIn, `MB01_${soKH || "KeHoachKiemTra"}`);
+      await taiWordMB01(duLieuIn, `KeHoachKiemTra_${soKH || "DieuLenh"}`);
     } catch {
-      setLoi("Không tạo được tệp Word MB01");
+      setLoi("Không tạo được tệp Word Kế hoạch kiểm tra");
     } finally {
       setDangXuatWord(false);
+    }
+  };
+
+  const luuGD2 = async () => {
+    if (!soKHDangChon || phamVi !== "day-du") return;
+    setDangLuuGD2(true);
+    setLoi(null);
+    setThongBao(null);
+    try {
+      const kq = await api<ChiTietRes>(`/ke-hoach/${encodeURIComponent(soKHDangChon)}/chi-tiet-gd2`, {
+        method: "PUT",
+        body: {
+          lichKiemTra: lichKiemTra.map((l) => ({
+            maDV: l.maDV,
+            ngayKT: l.ngayKT,
+            buoi: l.buoi,
+            maBai: l.maBai,
+          })),
+          chiTieu: chiTieu.map((c) => ({
+            maDV: c.maDV,
+            tyLeDatKH: Number(c.tyLeDatKH),
+            tyLeKhaGioiKH: Number(c.tyLeKhaGioiKH),
+          })),
+          keHoachLuyenTap: keHoachLuyenTap.map((k) => ({
+            maDV: k.maDV,
+            thang: thangLuyenTap || k.thang,
+            soBuoiKH: Math.round(Number(k.soBuoiKH)),
+            soLuotKH: Math.round(Number(k.soLuotKH)),
+          })),
+        },
+      });
+      napGD2(kq, dsBai);
+      setThongBao(`Đã lưu lịch kiểm tra, chỉ tiêu huấn luyện và kế hoạch luyện tập đợt ${soKHDangChon}`);
+    } catch (err) {
+      setLoi(err instanceof LoiApi ? err.thongBao : "Không lưu được lịch kiểm tra & chỉ tiêu GĐ2");
+    } finally {
+      setDangLuuGD2(false);
     }
   };
 
@@ -259,18 +363,18 @@ export default function DotKiemTra() {
       <PageHeader
         tieuDe="Đợt kiểm tra"
         moTa="Lập kế hoạch kiểm tra điều lệnh và phân công 4 bàn chấm"
-        maBaoCao="MB01 rút gọn"
+        maBaoCao="Kế hoạch kiểm tra điều lệnh"
         chiXem={!duocSua}
         phu={
           <div className="flex gap-2">
             <Button
               type="button"
               onClick={() => window.print()}
-              title="In văn bản MB01 (A4 dọc). Chọn máy in “Lưu dưới dạng PDF” để xuất PDF."
+              title="In Kế hoạch kiểm tra điều lệnh (A4 dọc). Chọn máy in “Lưu dưới dạng PDF” để xuất PDF."
             >
               In / Lưu PDF
             </Button>
-            <Button type="button" onClick={() => void taiWord()} disabled={dangXuatWord} title="Tải văn bản MB01 dạng Word (.docx) để chỉnh sửa">
+            <Button type="button" onClick={() => void taiWord()} disabled={dangXuatWord} title="Tải Kế hoạch kiểm tra điều lệnh dạng Word (.docx) để chỉnh sửa">
               {dangXuatWord ? "Đang tạo..." : "Tải Word"}
             </Button>
           </div>
@@ -322,7 +426,7 @@ export default function DotKiemTra() {
                       onClick={() => void taiChiTiet(d.soKH)}
                       className={`w-full rounded-md border px-3 py-2.5 text-left transition-colors ${
                         dangChon
-                          ? "border-blue-700 bg-blue-50 text-blue-950"
+                          ? "border-[#0B5D38] bg-emerald-50 text-emerald-950"
                           : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
                       }`}
                     >
@@ -479,6 +583,194 @@ export default function DotKiemTra() {
               </table>
             </div>
           </Card>
+
+          {phamVi === "day-du" && !cheDoMoi && soKHDangChon && (
+            <Card
+              tieuDe="Lịch kiểm tra, chỉ tiêu huấn luyện & kế hoạch luyện tập (GĐ2)"
+              className="print:hidden"
+              phai={
+                <RoleGate quyen="KEHOACH.SUA">
+                  <Button type="button" disabled={dangLuuGD2} onClick={() => void luuGD2()}>
+                    {dangLuuGD2 ? "Đang lưu..." : "Lưu lịch & chỉ tiêu"}
+                  </Button>
+                </RoleGate>
+              }
+            >
+              <div className="space-y-5">
+                <div>
+                  <h3 className="mb-2 text-sm font-semibold text-slate-800">1. Lịch kiểm tra theo đại đội</h3>
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-left text-slate-600">
+                          <th className="px-2 py-1.5 font-medium">Đại đội</th>
+                          <th className="px-2 py-1.5 font-medium">Ngày kiểm tra</th>
+                          <th className="px-2 py-1.5 font-medium">Buổi</th>
+                          <th className="px-2 py-1.5 font-medium">Bãi kiểm tra</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {lichKiemTra.map((l) => (
+                          <tr key={l.maDV} className="border-b border-slate-100">
+                            <td className="px-2 py-1.5 font-medium text-slate-900">{l.tenDV} ({l.maDV})</td>
+                            <td className="px-2 py-1.5">
+                              <input
+                                type="date"
+                                value={l.ngayKT}
+                                disabled={!duocSua}
+                                onChange={(e) =>
+                                  setLichKiemTra((prev) =>
+                                    prev.map((x) => (x.maDV === l.maDV ? { ...x, ngayKT: e.target.value } : x)),
+                                  )
+                                }
+                                className="rounded border border-slate-300 px-2 py-1 text-sm disabled:bg-slate-100"
+                              />
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <select
+                                value={l.buoi}
+                                disabled={!duocSua}
+                                onChange={(e) =>
+                                  setLichKiemTra((prev) =>
+                                    prev.map((x) =>
+                                      x.maDV === l.maDV ? { ...x, buoi: e.target.value as "Sáng" | "Chiều" } : x,
+                                    ),
+                                  )
+                                }
+                                className="rounded border border-slate-300 bg-white px-2 py-1 text-sm disabled:bg-slate-100"
+                              >
+                                <option value="Sáng">Sáng</option>
+                                <option value="Chiều">Chiều</option>
+                              </select>
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <select
+                                value={l.maBai}
+                                disabled={!duocSua}
+                                onChange={(e) =>
+                                  setLichKiemTra((prev) =>
+                                    prev.map((x) => (x.maDV === l.maDV ? { ...x, maBai: e.target.value } : x)),
+                                  )
+                                }
+                                className="rounded border border-slate-300 bg-white px-2 py-1 text-sm disabled:bg-slate-100"
+                              >
+                                {dsBai.map((bai) => (
+                                  <option key={bai.maBai} value={bai.maBai}>
+                                    {bai.tenBai}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="mb-2 text-sm font-semibold text-slate-800">2. Chỉ tiêu huấn luyện &amp; kế hoạch luyện tập tháng {thangLuyenTap}</h3>
+                  <div className="mb-2 flex items-center gap-2 text-xs text-slate-600">
+                    <span>Tháng kế hoạch luyện tập:</span>
+                    <input
+                      type="month"
+                      value={thangLuyenTap}
+                      disabled={!duocSua}
+                      onChange={(e) => setThangLuyenTap(e.target.value)}
+                      className="rounded border border-slate-300 px-2 py-1 text-xs text-slate-900 disabled:bg-slate-100"
+                    />
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-left text-slate-600">
+                          <th className="px-2 py-1.5 font-medium">Đại đội</th>
+                          <th className="px-2 py-1.5 font-medium">Chỉ tiêu Đạt (%)</th>
+                          <th className="px-2 py-1.5 font-medium">Chỉ tiêu Khá/Giỏi (%)</th>
+                          <th className="px-2 py-1.5 font-medium">Số buổi LT / tháng</th>
+                          <th className="px-2 py-1.5 font-medium">Số lượt LT / tháng</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chiTieu.map((c) => {
+                          const khlt = keHoachLuyenTap.find((k) => k.maDV === c.maDV);
+                          return (
+                            <tr key={c.maDV} className="border-b border-slate-100">
+                              <td className="px-2 py-1.5 font-medium text-slate-900">{c.tenDV} ({c.maDV})</td>
+                              <td className="px-2 py-1.5">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={100}
+                                  step={0.5}
+                                  value={c.tyLeDatKH}
+                                  disabled={!duocSua}
+                                  onChange={(e) =>
+                                    setChiTieu((prev) =>
+                                      prev.map((x) => (x.maDV === c.maDV ? { ...x, tyLeDatKH: Number(e.target.value) } : x)),
+                                    )
+                                  }
+                                  className="w-24 rounded border border-slate-300 px-2 py-1 text-right text-sm tabular-nums disabled:bg-slate-100"
+                                />
+                              </td>
+                              <td className="px-2 py-1.5">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={100}
+                                  step={0.5}
+                                  value={c.tyLeKhaGioiKH}
+                                  disabled={!duocSua}
+                                  onChange={(e) =>
+                                    setChiTieu((prev) =>
+                                      prev.map((x) =>
+                                        x.maDV === c.maDV ? { ...x, tyLeKhaGioiKH: Number(e.target.value) } : x,
+                                      ),
+                                    )
+                                  }
+                                  className="w-24 rounded border border-slate-300 px-2 py-1 text-right text-sm tabular-nums disabled:bg-slate-100"
+                                />
+                              </td>
+                              <td className="px-2 py-1.5">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={100}
+                                  value={khlt?.soBuoiKH ?? 0}
+                                  disabled={!duocSua}
+                                  onChange={(e) =>
+                                    setKeHoachLuyenTap((prev) =>
+                                      prev.map((x) => (x.maDV === c.maDV ? { ...x, soBuoiKH: Number(e.target.value) } : x)),
+                                    )
+                                  }
+                                  className="w-24 rounded border border-slate-300 px-2 py-1 text-right text-sm tabular-nums disabled:bg-slate-100"
+                                />
+                              </td>
+                              <td className="px-2 py-1.5">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={5000}
+                                  value={khlt?.soLuotKH ?? 0}
+                                  disabled={!duocSua}
+                                  onChange={(e) =>
+                                    setKeHoachLuyenTap((prev) =>
+                                      prev.map((x) => (x.maDV === c.maDV ? { ...x, soLuotKH: Number(e.target.value) } : x)),
+                                    )
+                                  }
+                                  className="w-28 rounded border border-slate-300 px-2 py-1 text-right text-sm tabular-nums disabled:bg-slate-100"
+                                />
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          )}
         </form>
       </div>
     </div>

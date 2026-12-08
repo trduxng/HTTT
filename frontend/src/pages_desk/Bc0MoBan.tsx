@@ -169,8 +169,14 @@ export default function Bc0MoBan({ goiHienTai, onNapGoi, onDangNhapThanhCong }: 
   return (
     <div className="mx-auto max-w-2xl space-y-6 p-4 sm:p-6">
       <div className="rounded-xl border-2 border-slate-300 bg-white p-6 shadow-sm">
-        <h1 className="text-2xl font-bold text-slate-950">BC-0 · Mở bàn chấm</h1>
-        <p className="mt-1 text-base text-slate-800">
+        <div className="flex items-center gap-3.5">
+          <img src="/logo-mta.png" alt="Logo Học viện Kỹ thuật Quân sự" className="h-12 w-12 shrink-0 rounded-full object-contain ring-2 ring-[#0B5D38]/30" />
+          <div>
+            <div className="text-xs font-bold uppercase tracking-wider text-[#0B5D38]">Học viện Kỹ thuật Quân sự · Thao trường</div>
+            <h1 className="text-2xl font-bold text-slate-950">BC-0 · Mở bàn chấm</h1>
+          </div>
+        </div>
+        <p className="mt-2 text-base text-slate-800">
           Nạp gói danh mục (từ máy chủ hoặc tệp JSON) và đăng nhập giám khảo ngoại tuyến.
         </p>
 
@@ -220,7 +226,7 @@ export default function Bc0MoBan({ goiHienTai, onNapGoi, onDangNhapThanhCong }: 
           </p>
 
           {goiHienTai && (
-            <div className="rounded-lg border-2 border-blue-800 bg-blue-50 p-4 text-base text-slate-950">
+            <div className="rounded-lg border-2 border-[#0B5D38] bg-emerald-50 p-4 text-base text-slate-950">
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <div>
                   <div className="text-sm font-medium text-slate-700">Đợt kiểm tra</div>
@@ -300,14 +306,14 @@ export default function Bc0MoBan({ goiHienTai, onNapGoi, onDangNhapThanhCong }: 
           <button
             type="submit"
             disabled={!goiHienTai || dangXacThuc}
-            className="min-h-[52px] w-full rounded-lg bg-blue-800 px-6 text-lg font-bold text-white hover:bg-blue-900 disabled:bg-slate-400"
+            className="min-h-[52px] w-full rounded-lg bg-[#0B5D38] px-6 text-lg font-bold text-white shadow-sm hover:bg-[#084429] disabled:bg-slate-400"
           >
             {dangXacThuc ? "Đang xác thực PBKDF2..." : "Vào bàn chấm"}
           </button>
         </form>
       </div>
       <p className="text-center text-sm">
-        <a href="/dang-nhap" className="font-medium text-blue-800 hover:underline">
+        <a href="/dang-nhap" className="font-semibold text-[#0B5D38] hover:underline">
           ← Về màn đăng nhập máy chủ tiểu đoàn
         </a>
       </p>

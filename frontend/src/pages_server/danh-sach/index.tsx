@@ -337,7 +337,7 @@ export default function DanhSach() {
               ? "Đánh dấu học viên vắng có lý do (kiểm tra bù) và gửi trợ lý đối chiếu."
               : "Theo dõi tình trạng lập và chốt danh sách dự kiểm tra của 6 đại đội."
         }
-        maBaoCao="MB02"
+        maBaoCao="Danh sách học viên dự kiểm tra"
         chiXem={chiXem}
         phu={
           <select

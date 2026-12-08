@@ -11,6 +11,8 @@ type DongMB08 = {
   maDV: string;
   tenDV: string;
   quanSo: number;
+  duKT: number;
+  vang: number;
   daCoKetQua: number;
   gioi: number;
   kha: number;
@@ -23,11 +25,21 @@ type DongMB08 = {
   datChiTieu: boolean | null;
 };
 
+type PhucTraMB08 = {
+  soDonNhan: number;
+  soDonHopLe: number;
+  soKhongXemXet: number;
+  soChoPhucTra: number;
+  soGiuNguyen: number;
+  soDieuChinh: number;
+};
+
 type MB08Res = {
   dot: { soKH: string; namHoc: string; dotKT: number; tuNgay: string; denNgay: string };
   dsDot: Array<{ soKH: string; nhan: string }>;
-  tongHop: { tongQuanSo: number; tongKQ: number; tyLeDat: number; tyLeKhaGioi: number };
+  tongHop: { tongQuanSo: number; tongVang: number; tongKQ: number; tyLeDat: number; tyLeKhaGioi: number };
   donVi: DongMB08[];
+  phucTra: PhucTraMB08;
 };
 
 type DongMB09 = {
@@ -83,6 +95,7 @@ export default function BaoCaoTongHop() {
     { tieuDe: "Đơn vị", o: (r) => <span className="font-medium text-slate-900">{r.tenDV} ({r.maDV})</span> },
     { tieuDe: "Quân số", o: (r) => r.quanSo, canPhai: true },
     { tieuDe: "Có KQ", o: (r) => r.daCoKetQua, canPhai: true },
+    { tieuDe: "Vắng", o: (r) => r.vang, canPhai: true },
     { tieuDe: "Giỏi", o: (r) => r.gioi, canPhai: true },
     { tieuDe: "Khá", o: (r) => r.kha, canPhai: true },
     { tieuDe: "Đạt", o: (r) => r.dat, canPhai: true },
@@ -114,8 +127,8 @@ export default function BaoCaoTongHop() {
     <div className="space-y-4">
       <PageHeader
         tieuDe="Báo cáo tổng hợp"
-        moTa="Tổng hợp kết quả kiểm tra (MB08) và tình hình luyện tập theo tháng (MB09)"
-        maBaoCao={mau === "mb08" ? "MB08" : "MB09"}
+        moTa="Báo cáo tổng hợp kết quả kiểm tra theo đợt và Báo cáo tổng hợp luyện tập theo tháng"
+        maBaoCao={mau === "mb08" ? "Báo cáo tổng hợp kết quả kiểm tra" : "Báo cáo tổng hợp luyện tập tháng"}
         nutChinh={
           <Button type="button" bien="chinh" onClick={() => window.print()} className="print:hidden">
             In báo cáo
@@ -131,8 +144,8 @@ export default function BaoCaoTongHop() {
             onChange={(e) => setMau(e.target.value as "mb08" | "mb09")}
             className={`${kieuInput} w-auto py-1.5 text-sm`}
           >
-            <option value="mb08">MB08 · Tổng hợp kết quả kiểm tra</option>
-            <option value="mb09">MB09 · Tổng hợp luyện tập tháng</option>
+            <option value="mb08">Báo cáo tổng hợp kết quả kiểm tra</option>
+            <option value="mb09">Báo cáo tổng hợp luyện tập tháng</option>
           </select>
 
           {mau === "mb08" && mb08 && (
@@ -171,7 +184,7 @@ export default function BaoCaoTongHop() {
         <p className="text-sm text-slate-600">Đang tổng hợp báo cáo...</p>
       ) : mau === "mb08" && mb08 ? (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             <Card>
               <div className="text-xs text-slate-600">Tổng quân số</div>
               <div className="mt-1 text-2xl font-semibold tabular-nums">{mb08.tongHop.tongQuanSo}</div>
@@ -181,16 +194,48 @@ export default function BaoCaoTongHop() {
               <div className="mt-1 text-2xl font-semibold tabular-nums">{mb08.tongHop.tongKQ}</div>
             </Card>
             <Card>
+              <div className="text-xs text-slate-600">Vắng (kiểm tra bù)</div>
+              <div className="mt-1 text-2xl font-semibold tabular-nums text-amber-800">{mb08.tongHop.tongVang}</div>
+            </Card>
+            <Card>
               <div className="text-xs text-slate-600">Tỷ lệ đạt chung</div>
               <div className="mt-1 text-2xl font-semibold tabular-nums text-green-800">{mb08.tongHop.tyLeDat}%</div>
             </Card>
             <Card>
               <div className="text-xs text-slate-600">Tỷ lệ Khá / Giỏi</div>
-              <div className="mt-1 text-2xl font-semibold tabular-nums text-blue-900">{mb08.tongHop.tyLeKhaGioi}%</div>
+              <div className="mt-1 text-2xl font-semibold tabular-nums text-emerald-900">{mb08.tongHop.tyLeKhaGioi}%</div>
             </Card>
           </div>
-          <Card tieuDe={`Chi tiết theo đơn vị · Đợt ${mb08.dot.soKH}`}>
+          <Card tieuDe={`I. Kết quả kiểm tra theo đơn vị · Đợt ${mb08.dot.soKH}`}>
             <DataTable<DongMB08> cot={cotMB08} dong={mb08.donVi} khoa={(r) => r.maDV} />
+          </Card>
+          <Card tieuDe={`II. Tình hình phúc tra · Đợt ${mb08.dot.soKH}`}>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+              <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5">
+                <div className="text-xs text-slate-600">Tổng đơn nhận</div>
+                <div className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{mb08.phucTra.soDonNhan}</div>
+              </div>
+              <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5">
+                <div className="text-xs text-slate-600">Hợp lệ</div>
+                <div className="mt-1 text-xl font-semibold tabular-nums text-emerald-800">{mb08.phucTra.soDonHopLe}</div>
+              </div>
+              <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5">
+                <div className="text-xs text-slate-600">Không xem xét</div>
+                <div className="mt-1 text-xl font-semibold tabular-nums text-slate-700">{mb08.phucTra.soKhongXemXet}</div>
+              </div>
+              <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5">
+                <div className="text-xs text-slate-600">Chờ phúc tra</div>
+                <div className="mt-1 text-xl font-semibold tabular-nums text-amber-800">{mb08.phucTra.soChoPhucTra}</div>
+              </div>
+              <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5">
+                <div className="text-xs text-slate-600">Giữ nguyên</div>
+                <div className="mt-1 text-xl font-semibold tabular-nums text-slate-800">{mb08.phucTra.soGiuNguyen}</div>
+              </div>
+              <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2.5">
+                <div className="text-xs text-emerald-900">Điều chỉnh điểm</div>
+                <div className="mt-1 text-xl font-semibold tabular-nums text-emerald-900">{mb08.phucTra.soDieuChinh}</div>
+              </div>
+            </div>
           </Card>
         </div>
       ) : mau === "mb09" && mb09 ? (

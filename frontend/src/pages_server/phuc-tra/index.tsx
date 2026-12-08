@@ -204,7 +204,7 @@ export default function XetDonPhucTra() {
       o: (r) => <StatusBadge mau={mauTT(r.trangThai)}>{r.trangThai}</StatusBadge>,
     },
     {
-      tieuDe: "Kết luận MB05",
+      tieuDe: "Kết luận phúc tra",
       o: (r) => r.phieuTraLoi?.ketLuan ?? "–",
     },
     {
@@ -224,12 +224,12 @@ export default function XetDonPhucTra() {
         tieuDe="Phúc tra"
         moTa={
           duocXet
-            ? "Tiếp nhận đơn phúc tra theo quy tắc R1–R4, phân công giám khảo khác lần 1 và lập phiếu trả lời MB05"
+            ? "Tiếp nhận đơn phúc tra theo quy tắc R1–R4, phân công giám khảo khác lần 1 và lập Phiếu trả lời phúc tra"
             : duocChamLai
               ? "Các đơn phúc tra được giao cho bạn chấm lại"
-              : "Theo dõi đơn phúc tra và phiếu trả lời MB05"
+              : "Theo dõi đơn phúc tra và Phiếu trả lời phúc tra"
         }
-        maBaoCao="MH02 · MB05"
+        maBaoCao="Phiếu trả lời phúc tra"
         chiXem={chiXem}
         phu={
           <select
@@ -279,7 +279,7 @@ export default function XetDonPhucTra() {
               </Button>
               {donChon.phieuTraLoi && (
                 <Button type="button" onClick={() => window.print()}>
-                  In MB05
+                  In phiếu trả lời
                 </Button>
               )}
               {donChon.trangThai === "Chờ phúc tra" && !chiXem && (
@@ -290,7 +290,7 @@ export default function XetDonPhucTra() {
                     </Button>
                   )}
                   <Button type="button" bien="chinh" disabled={dangLuu} onClick={() => void luuChamLai()}>
-                    {dangLuu ? "Đang lưu..." : "Lưu chấm lại & lập MB05"}
+                    {dangLuu ? "Đang lưu..." : "Lưu chấm lại & lập phiếu trả lời"}
                   </Button>
                 </>
               )}
@@ -309,8 +309,8 @@ export default function XetDonPhucTra() {
               </div>
               {donChon.lyDoKhongXet && <div className="mt-1 text-red-700">Lý do không xem xét: {donChon.lyDoKhongXet}</div>}
               {donChon.phieuTraLoi && (
-                <div className="mt-1 text-blue-900">
-                  Phiếu trả lời MB05: <strong>{donChon.phieuTraLoi.soPTL}</strong> · Kết luận:{" "}
+                <div className="mt-1 text-emerald-900">
+                  Phiếu trả lời phúc tra: <strong>{donChon.phieuTraLoi.soPTL}</strong> · Kết luận:{" "}
                   <strong>{donChon.phieuTraLoi.ketLuan}</strong>
                 </div>
               )}

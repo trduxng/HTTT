@@ -54,8 +54,8 @@ function MenuNguoiDung() {
   const tenVaiTro = TEN_HO_SO[me.hoSo] || (me.maVT === "VT01" ? "Học viên" : me.maVT === "VT02" ? "Giám khảo" : me.tenVT);
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setMo(!mo)} className="flex items-center gap-3 rounded-md px-3 py-1.5 text-left hover:bg-slate-100" aria-haspopup="menu" aria-expanded={mo}>
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-800 text-sm font-semibold text-white">{me.hoTen.split(" ").pop()?.[0] ?? "?"}</span>
+      <button onClick={() => setMo(!mo)} className="flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-emerald-50/70" aria-haspopup="menu" aria-expanded={mo}>
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0B5D38] text-sm font-semibold text-white ring-2 ring-[#D4A017]/50">{me.hoTen.split(" ").pop()?.[0] ?? "?"}</span>
         <span className="hidden sm:block">
           <span className="block text-sm font-medium text-slate-900">{me.hoTen}</span>
           <span className="block text-xs text-slate-600">{tenVaiTro}</span>
@@ -86,40 +86,86 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="khung-in flex h-full">
       {coThanhBen && (
-        <aside className="khong-in hidden w-60 shrink-0 flex-col bg-slate-900 text-slate-200 md:flex">
-          <div className="border-b border-slate-800 px-5 py-4">
-            <div className="text-sm font-semibold leading-snug text-white">Hệ thống Quản lý kiểm tra Điều lệnh cấp Tiểu đoàn</div>
-            <div className="text-xs text-slate-400">Máy chủ tiểu đoàn</div>
+        <aside className="khong-in hidden w-64 shrink-0 flex-col border-r border-emerald-950 bg-gradient-to-b from-[#072B1C] via-[#093623] to-[#062216] text-emerald-50 md:flex">
+          <div className="h-1 w-full bg-gradient-to-r from-[#B91C1C] via-[#EAB308] to-[#0B5D38]" />
+          <div className="border-b border-emerald-900/80 px-4 py-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white p-0.5 shadow-sm ring-2 ring-[#EAB308]/80">
+                <img src="/logo-mta.png" alt="Logo Học viện Kỹ thuật Quân sự" className="h-full w-full rounded-full object-contain" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#FACC15]">Học viện KTQS · MTA</div>
+                <div className="text-sm font-semibold leading-snug text-white">Quản lý Điều lệnh</div>
+              </div>
+            </div>
+            <div className="mt-2.5 flex items-center justify-between rounded-md bg-black/20 px-2.5 py-1 text-[11px] text-emerald-200">
+              <span>Tiểu đoàn 1</span>
+              <span className="inline-flex items-center gap-1 font-medium text-emerald-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                Nội bộ
+              </span>
+            </div>
           </div>
-          <nav className="flex-1 space-y-0.5 p-3">
+          <nav className="flex-1 space-y-1 overflow-y-auto p-3">
             {me?.menu.map((m) => (
               <NavLink
                 key={m.ma}
                 to={m.duongDan}
-                className={({ isActive }) => `block rounded-md px-3 py-2 text-sm ${isActive ? "bg-blue-800 font-medium text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}
+                className={({ isActive }) =>
+                  `block rounded-md px-3 py-2 text-sm transition-colors ${
+                    isActive
+                      ? "border-l-4 border-[#EAB308] bg-[#0E6A40] font-semibold text-white shadow-sm"
+                      : "border-l-4 border-transparent text-emerald-100/85 hover:bg-emerald-900/60 hover:text-white"
+                  }`
+                }
               >
                 {m.nhan}
               </NavLink>
             ))}
           </nav>
+          <div className="border-t border-emerald-900/80 px-4 py-3 text-[11px] text-emerald-200/75">
+            <div className="font-medium text-emerald-100">236 Hoàng Quốc Việt, Hà Nội</div>
+            <div>Phòng Đào tạo · Kiểm tra điều lệnh</div>
+          </div>
         </aside>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="khong-in">
           <DaiCanhBaoPhien />
         </div>
-        <header className="khong-in flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-2">
-          <div className="text-sm text-slate-600">
+        <header className="khong-in flex items-center justify-between gap-3 border-b-2 border-[#D4A017]/40 bg-white px-5 py-2 shadow-xs">
+          <div className="flex items-center gap-3 text-sm text-slate-700">
             {coThanhBen ? (
-              <nav className="flex gap-1 md:hidden">
-                {me?.menu.map((m) => (
-                  <NavLink key={m.ma} to={m.duongDan} className={({ isActive }) => `rounded px-2 py-1 ${isActive ? "bg-blue-800 text-white" : ""}`}>
-                    {m.nhan}
-                  </NavLink>
-                ))}
-              </nav>
+              <>
+                <div className="hidden items-center gap-2 md:flex">
+                  <span className="h-2 w-2 rounded-full bg-[#0B5D38]" />
+                  <span className="font-semibold text-slate-800">Học viện Kỹ thuật Quân sự</span>
+                  <span className="text-slate-400">·</span>
+                  <span className="text-slate-600">Hệ thống Quản lý kiểm tra Điều lệnh cấp Tiểu đoàn</span>
+                </div>
+                <nav className="flex flex-wrap items-center gap-1 md:hidden">
+                  <img src="/logo-mta.png" alt="MTA" className="mr-1 h-7 w-7 rounded-full object-contain" />
+                  {me?.menu.map((m) => (
+                    <NavLink
+                      key={m.ma}
+                      to={m.duongDan}
+                      className={({ isActive }) =>
+                        `rounded px-2 py-1 text-xs font-medium ${isActive ? "bg-[#0B5D38] text-white" : "text-slate-700 hover:bg-slate-100"}`
+                      }
+                    >
+                      {m.nhan}
+                    </NavLink>
+                  ))}
+                </nav>
+              </>
             ) : (
-              <span className="font-semibold text-slate-900">Hệ thống Quản lý kiểm tra Điều lệnh cấp Tiểu đoàn</span>
+              <div className="flex items-center gap-2.5">
+                <img src="/logo-mta.png" alt="Logo Học viện Kỹ thuật Quân sự" className="h-9 w-9 rounded-full object-contain ring-1 ring-[#D4A017]/60" />
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#0B5D38]">Học viện Kỹ thuật Quân sự</div>
+                  <div className="text-sm font-semibold text-slate-900">Cổng tra cứu Điều lệnh học viên</div>
+                </div>
+              </div>
             )}
           </div>
           <MenuNguoiDung />

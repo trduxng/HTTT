@@ -85,6 +85,7 @@ export default function KetQuaDot() {
   const [data, setData] = useState<BangKetQuaRes | null>(null);
   const [dangTai, setDangTai] = useState(true);
   const [dangXuLy, setDangXuLy] = useState(false);
+  const [dangXuatWord, setDangXuatWord] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
   const [thongBao, setThongBao] = useState<string | null>(null);
   const [moXacNhanDuyet, setMoXacNhanDuyet] = useState(false);
@@ -199,10 +200,50 @@ export default function KetQuaDot() {
   const trangThaiDot = data?.thongKe.trangThaiDuyetDot ?? "chua-tinh";
   const conXungDot = (data?.thongKe.xungDot ?? 0) > 0;
 
-  // Trợ lý tính điểm; Trưởng phòng ĐT duyệt, khoá; các cấp có quyền in thì in MB03; còn lại chỉ xem.
+  const taiWordMB03 = async () => {
+    if (!data) return;
+    setDangXuatWord(true);
+    setLoi(null);
+    try {
+      const { taiWordMB03: xuat } = await import("./wordMB03");
+      const tenDonViLoc = maDV
+        ? (data.dsDonVi.find((x) => x.maDV === maDV)?.tenDV ?? maDV)
+        : "Toàn bộ đơn vị trong phạm vi";
+      await xuat(
+        {
+          soKH: data.dot.soKH,
+          namHoc: data.dot.namHoc,
+          dotKT: data.dot.dotKT,
+          tuNgay: data.dot.tuNgay,
+          denNgay: data.dot.denNgay,
+          tenDonViLoc,
+          dongTac: data.dongTac,
+          danhSach: data.danhSach,
+        },
+        `BangKetQuaKiemTra_${data.dot.soKH}${maDV ? `_${maDV}` : ""}`,
+      );
+    } catch {
+      setLoi("Không tạo được tệp Word Bảng kết quả kiểm tra");
+    } finally {
+      setDangXuatWord(false);
+    }
+  };
+
+  // Trợ lý tính điểm; Trưởng phòng ĐT duyệt, khoá; các cấp có quyền in thì in/tải Word bảng kết quả; còn lại chỉ xem.
   const nutIn = duocIn ? (
     <Button type="button" onClick={() => window.print()} className="print:hidden">
-      In MB03
+      In bảng kết quả
+    </Button>
+  ) : null;
+  const nutWord = duocIn ? (
+    <Button
+      type="button"
+      disabled={dangXuatWord || !data || data.danhSach.length === 0}
+      onClick={() => void taiWordMB03()}
+      className="print:hidden"
+      title="Tải Bảng kết quả kiểm tra điều lệnh dạng Word (.docx) khổ A4 ngang"
+    >
+      {dangXuatWord ? "Đang tạo..." : "Tải Word bảng kết quả"}
     </Button>
   ) : null;
   let nutChinh: ReactNode = null;
@@ -242,11 +283,13 @@ export default function KetQuaDot() {
             Tính lại
           </Button>
         )}
+        {nutWord}
         {nutIn}
       </div>
     );
   } else {
     nutChinh = nutIn;
+    nutPhu = nutWord;
   }
 
   const dongTacs = data?.dongTac ?? [];
@@ -281,7 +324,7 @@ export default function KetQuaDot() {
       <PageHeader
         tieuDe="Kết quả đợt"
         moTa={data ? `Tổng hợp kết quả kiểm tra đợt ${data.dot.soKH} · Năm học ${data.dot.namHoc}` : "Tổng hợp điểm và xếp loại điều lệnh đội ngũ"}
-        maBaoCao="MH04 · MB03"
+        maBaoCao="Bảng kết quả kiểm tra điều lệnh"
         chiXem={!duocTinh && !duocDuyet}
         phu={nutPhu}
         nutChinh={nutChinh}

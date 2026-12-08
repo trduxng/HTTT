@@ -230,8 +230,8 @@ export default function LuyenTap() {
     <div className="space-y-5">
       <PageHeader
         tieuDe="Luyện tập điều lệnh"
-        moTa="Đăng ký luyện tập bổ sung theo gợi ý ưu tiên QD3 (MB06) và nhận xét lỗi động tác (MB07)."
-        maBaoCao="MB06 · MB07"
+        moTa="Lập Phiếu đăng ký luyện tập bổ sung theo gợi ý ưu tiên và Phiếu nhận xét luyện tập lỗi động tác."
+        maBaoCao="Phiếu đăng ký & Phiếu nhận xét luyện tập"
         chiXem={!coDangKy && !coNhanXet}
         nutChinh={
           tab === "mb06" && coDangKy ? (
@@ -252,19 +252,19 @@ export default function LuyenTap() {
           type="button"
           onClick={() => setTab("mb06")}
           className={`rounded-md px-4 py-2 text-sm font-semibold ${
-            tab === "mb06" ? "bg-blue-800 text-white" : "bg-white text-slate-700 hover:bg-slate-100"
+            tab === "mb06" ? "bg-[#0B5D38] text-white" : "bg-white text-slate-700 hover:bg-slate-100"
           }`}
         >
-          Đăng ký luyện tập (MB06)
+          Phiếu đăng ký luyện tập
         </button>
         <button
           type="button"
           onClick={() => setTab("mb07")}
           className={`rounded-md px-4 py-2 text-sm font-semibold ${
-            tab === "mb07" ? "bg-blue-800 text-white" : "bg-white text-slate-700 hover:bg-slate-100"
+            tab === "mb07" ? "bg-[#0B5D38] text-white" : "bg-white text-slate-700 hover:bg-slate-100"
           }`}
         >
-          Nhận xét lỗi động tác (MB07)
+          Phiếu nhận xét luyện tập
         </button>
       </div>
 
@@ -284,7 +284,7 @@ export default function LuyenTap() {
       ) : tab === "mb06" ? (
         <div className="space-y-4">
           {coDangKy && (
-            <Card tieuDe="Lập phiếu đăng ký luyện tập mới (MB06)">
+            <Card tieuDe="Lập phiếu đăng ký luyện tập mới">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 <O nhan="Đơn vị">
                   <select
@@ -414,9 +414,9 @@ export default function LuyenTap() {
       ) : (
         <div className="space-y-4">
           {coNhanXet && (
-            <Card tieuDe="Lập phiếu nhận xét lỗi động tác (MB07)">
+            <Card tieuDe="Lập phiếu nhận xét luyện tập">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <O nhan="Phiếu đăng ký (MB06)">
+                <O nhan="Phiếu đăng ký luyện tập">
                   <select
                     value={soPDKChon}
                     onChange={(e) => {

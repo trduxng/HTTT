@@ -132,15 +132,18 @@ export default function DeskApp() {
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-950">
-      {/* Thanh trên cố định */}
-      <header className="sticky top-0 z-30 border-b-2 border-slate-300 bg-white px-4 py-3 shadow-sm">
+      {/* Thanh trên cố định — nhận diện Học viện KTQS, độ tương phản cao ngoài trời */}
+      <header className="sticky top-0 z-30 border-b-2 border-[#D4A017] bg-[#072B1C] px-4 py-3 text-white shadow-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3 text-base font-bold">
-            <span className="rounded-md bg-blue-800 px-3 py-1 text-white">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white p-0.5 ring-2 ring-[#EAB308]">
+              <img src="/logo-mta.png" alt="Logo Học viện KTQS" className="h-full w-full rounded-full object-contain" />
+            </div>
+            <span className="rounded-md bg-[#0E6A40] px-3 py-1 text-white ring-1 ring-emerald-400/40">
               {goi ? `${goi.maBan} · ${goi.soKH}` : "Chế độ Bàn chấm"}
             </span>
             {giamKhao && (
-              <span className="text-slate-950">
+              <span className="text-white">
                 {giamKhao.hoTen} ({giamKhao.laToTruong ? "Tổ trưởng" : "Giám khảo"})
               </span>
             )}
@@ -149,10 +152,10 @@ export default function DeskApp() {
           <div className="flex flex-wrap items-center gap-3 text-base font-semibold">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold ${
-                online ? "bg-green-100 text-green-900" : "bg-slate-200 text-slate-900"
+                online ? "bg-emerald-100 text-emerald-950" : "bg-slate-200 text-slate-900"
               }`}
             >
-              <span className={`h-2.5 w-2.5 rounded-full ${online ? "bg-green-600" : "bg-slate-600"}`} />
+              <span className={`h-2.5 w-2.5 rounded-full ${online ? "bg-emerald-600" : "bg-slate-600"}`} />
               {online ? "Trực tuyến" : "Ngoại tuyến"}
             </span>
             {goi && (
@@ -167,7 +170,7 @@ export default function DeskApp() {
                   setGiamKhao(null);
                   setTab("cham-diem");
                 }}
-                className="min-h-[40px] rounded-lg border-2 border-slate-400 bg-white px-3 text-sm font-bold text-slate-900 hover:bg-slate-100"
+                className="min-h-[40px] rounded-lg border-2 border-emerald-200/80 bg-white px-3 text-sm font-bold text-slate-950 hover:bg-emerald-50"
               >
                 Đổi giám khảo
               </button>
@@ -207,8 +210,8 @@ export default function DeskApp() {
               onClick={() => setTab("cham-diem")}
               className={`min-h-[56px] rounded-xl border-2 px-5 text-lg font-bold transition-colors ${
                 tab === "cham-diem"
-                  ? "border-blue-900 bg-blue-800 text-white"
-                  : "border-slate-400 bg-white text-slate-950 hover:bg-slate-50"
+                  ? "border-[#072B1C] bg-[#0B5D38] text-white shadow-sm"
+                  : "border-slate-400 bg-white text-slate-950 hover:bg-emerald-50"
               }`}
             >
               Chấm điểm
@@ -221,8 +224,8 @@ export default function DeskApp() {
                   onClick={() => setTab("xac-nhan")}
                   className={`min-h-[56px] rounded-xl border-2 px-5 text-lg font-bold transition-colors ${
                     tab === "xac-nhan"
-                      ? "border-blue-900 bg-blue-800 text-white"
-                      : "border-slate-400 bg-white text-slate-950 hover:bg-slate-50"
+                      ? "border-[#072B1C] bg-[#0B5D38] text-white shadow-sm"
+                      : "border-slate-400 bg-white text-slate-950 hover:bg-emerald-50"
                   }`}
                 >
                   Xác nhận ({soChoXacNhan})
@@ -232,8 +235,8 @@ export default function DeskApp() {
                   onClick={() => setTab("dong-bo")}
                   className={`min-h-[56px] rounded-xl border-2 px-5 text-lg font-bold transition-colors ${
                     tab === "dong-bo"
-                      ? "border-blue-900 bg-blue-800 text-white"
-                      : "border-slate-400 bg-white text-slate-950 hover:bg-slate-50"
+                      ? "border-[#072B1C] bg-[#0B5D38] text-white shadow-sm"
+                      : "border-slate-400 bg-white text-slate-950 hover:bg-emerald-50"
                   }`}
                 >
                   Đồng bộ ({soChoDongBo} chờ)

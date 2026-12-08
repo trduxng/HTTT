@@ -52,6 +52,7 @@ describe("Cờ phạm vi HTTT_PHAM_VI=thu-nghiem ẩn toàn bộ API Giai đoạ
     expect((await troLy.get("/api/bao-cao/mb09")).status).toBe(404);
     expect((await troLy.get("/api/dss/tong-hop")).status).toBe(404);
     expect((await troLy.post("/api/dss/doi-chung/lay-mau").send({ soKH: "KH2601" })).status).toBe(404);
+    expect((await troLy.put("/api/ke-hoach/KH2601/chi-tiet-gd2").send({})).status).toBe(404);
   });
 });
 
@@ -151,11 +152,30 @@ describe("PR-12 (HTTT_PHAM_VI=day-du): Báo cáo MB08/MB09, DSS QD1–QD6 & ISR-
     try {
       const troLy = await dangNhap("troly", "troly");
 
-      // MB08 & MB09
+      // MB08 & MB09 (kèm cột vắng và Mục II tình hình phúc tra)
       const mb08 = await troLy.get("/api/bao-cao/mb08?soKH=KH2601");
       expect(mb08.status).toBe(200);
       expect(mb08.body.mau).toBe("MB08");
       expect(mb08.body.donVi.length).toBeGreaterThan(0);
+      expect(typeof mb08.body.donVi[0].vang).toBe("number");
+      expect(typeof mb08.body.tongHop.tongVang).toBe("number");
+      expect(mb08.body.phucTra).toMatchObject({
+        soDonNhan: expect.any(Number),
+        soDonHopLe: expect.any(Number),
+        soDieuChinh: expect.any(Number),
+      });
+
+      // Mở rộng MC-1 GĐ2: lưu LICHKIEMTRA, CHITIEU_HUANLUYEN, KEHOACH_LUYENTAP
+      const thangDot = (mb08.body.dot.tuNgay as string).slice(0, 7);
+      const gd2Save = await troLy.put("/api/ke-hoach/KH2601/chi-tiet-gd2").send({
+        lichKiemTra: [{ maDV: "c1", ngayKT: mb08.body.dot.tuNgay, buoi: "Sáng", maBai: "BAI01" }],
+        chiTieu: [{ maDV: "c1", tyLeDatKH: 92, tyLeKhaGioiKH: 65 }],
+        keHoachLuyenTap: [{ maDV: "c1", thang: thangDot, soBuoiKH: 8, soLuotKH: 520 }],
+      });
+      expect(gd2Save.status).toBe(200);
+      expect(gd2Save.body.chiTieu.some((c: { maDV: string; tyLeDatKH: number }) => c.maDV === "c1" && c.tyLeDatKH === 92)).toBe(true);
+      expect(gd2Save.body.lichKiemTra.some((l: { maDV: string; buoi: string }) => l.maDV === "c1" && l.buoi === "Sáng")).toBe(true);
+      expect(gd2Save.body.keHoachLuyenTap.some((k: { maDV: string; soBuoiKH: number }) => k.maDV === "c1" && k.soBuoiKH === 8)).toBe(true);
 
       const mb09 = await troLy.get("/api/bao-cao/mb09?thang=2026-12");
       expect(mb09.status).toBe(200);

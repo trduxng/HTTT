@@ -3,11 +3,11 @@ import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "re
 
 export function Button({ bien = "phu", className = "", ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { bien?: "chinh" | "phu" | "nguy" }) {
   const kieu = {
-    chinh: "bg-blue-800 text-white hover:bg-blue-900 disabled:bg-slate-400",
-    phu: "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 disabled:text-slate-400",
-    nguy: "bg-red-700 text-white hover:bg-red-800",
+    chinh: "bg-[#0B5D38] text-white shadow-sm hover:bg-[#084429] active:bg-[#06351F] disabled:bg-slate-400",
+    phu: "border border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50 disabled:text-slate-400",
+    nguy: "bg-red-700 text-white shadow-sm hover:bg-red-800",
   }[bien];
-  return <button {...p} className={`inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium disabled:cursor-not-allowed ${kieu} ${className}`} />;
+  return <button {...p} className={`inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed ${kieu} ${className}`} />;
 }
 
 /** Tiêu đề màn + mô tả một dòng + đúng một nút chính (mục 5). */
@@ -15,9 +15,9 @@ export function PageHeader({
   tieuDe, moTa, maBaoCao, nutChinh, phu, chiXem,
 }: { tieuDe: string; moTa?: string; maBaoCao?: string; nutChinh?: ReactNode; phu?: ReactNode; chiXem?: boolean }) {
   return (
-    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+    <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/80 pb-4">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
           {tieuDe}
           {chiXem && (
             <span
@@ -31,7 +31,11 @@ export function PageHeader({
         {(moTa || maBaoCao) && (
           <p className="mt-1 text-sm text-slate-600">
             {moTa}
-            {maBaoCao && <span className="ml-2 rounded bg-slate-200 px-1.5 py-0.5 text-xs text-slate-700">{maBaoCao}</span>}
+            {maBaoCao && (
+              <span className="ml-2 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-xs font-medium text-emerald-900">
+                {maBaoCao}
+              </span>
+            )}
           </p>
         )}
       </div>
@@ -45,10 +49,10 @@ export function PageHeader({
 
 export function Card({ tieuDe, children, className = "", phai }: { tieuDe?: ReactNode; children: ReactNode; className?: string; phai?: ReactNode }) {
   return (
-    <section className={`rounded-lg border border-slate-200 bg-white p-4 shadow-sm ${className}`}>
+    <section className={`rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm ${className}`}>
       {(tieuDe || phai) && (
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-slate-800">{tieuDe}</h2>
+        <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+          <h2 className="text-base font-semibold text-slate-900">{tieuDe}</h2>
           {phai}
         </div>
       )}
@@ -152,4 +156,4 @@ export function O({ nhan, children }: { nhan: string; children: ReactNode }) {
   );
 }
 
-export const kieuInput = "w-full rounded-md border border-slate-300 px-3 py-2 text-base focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/30";
+export const kieuInput = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base focus:border-[#0B5D38] focus:outline-none focus:ring-2 focus:ring-[#0B5D38]/25";
