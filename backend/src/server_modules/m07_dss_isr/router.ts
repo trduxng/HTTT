@@ -1,12 +1,16 @@
-/** Router M07 Giám sát bàn chấm (PR-06 MC-3). */
+/** Router M07 Giám sát bàn chấm (PR-06 MC-3) + Báo cáo MB08/09 & DSS/ISR (PR-12 MC-8/MC-9). */
 import { Router } from "express";
 
 import { requireAuth, requireQuyen } from "../../core/auth.js";
 import { getDb } from "../../core/db.js";
+import { baoCaoRouter } from "./bao_cao.js";
+import { dssIsrRouter } from "./dss_isr.js";
 import { duLieuGiamSat, xuLyXungDot, type QuyetDinhXungDot } from "./giam_sat.js";
 
 export function m07GiamSat(): Router {
   const r = Router();
+  r.use(baoCaoRouter());
+  r.use(dssIsrRouter());
 
   r.get("/giam-sat", requireAuth, requireQuyen("BANCHAM.GIAMSAT"), (req, res, next) => {
     try {

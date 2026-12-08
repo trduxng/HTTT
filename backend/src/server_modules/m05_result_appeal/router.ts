@@ -7,10 +7,12 @@ import { Router } from "express";
 import { requireAuth, requireQuyen } from "../../core/auth.js";
 import { getDb } from "../../core/db.js";
 import { ApiError } from "../../core/errors.js";
+import { phucTraRouter } from "./phuc_tra.js";
 import { bangKetQuaDot, danhSachKetQua, duyetKetQuaDot, tinhKetQuaDot } from "./service.js";
 
 export function m05KetQua(): Router {
   const r = Router();
+  r.use(phucTraRouter());
 
   /** Danh sách kết quả dạng mảng (kèm 7 cột điểm, soPhieu, maMC; lọc theo applyScope). */
   r.get("/ket-qua", requireAuth, requireQuyen("KETQUA.XEM"), (req, res, next) => {

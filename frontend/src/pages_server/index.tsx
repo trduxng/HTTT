@@ -9,11 +9,14 @@ import { AppShell } from "../shared/AppShell";
 import { AuthProvider, useAuth } from "../shared/auth";
 import ChuaLam from "./ChuaLam";
 import DangNhap from "./DangNhap";
+import BangDieuKhienDss from "./bang-dieu-khien";
+import BaoCaoTongHop from "./bao-cao";
 import DanhSach from "./danh-sach";
 import DotKiemTra from "./dot-kiem-tra";
 import GiamSatBanCham from "./giam-sat";
 import KetQuaDot from "./ket-qua";
 import KetQuaCuaToi from "./ket-qua-cua-toi";
+import XetDonPhucTra from "./phuc-tra";
 import QuanTri from "./quan-tri";
 import TongQuan from "./tong-quan";
 
@@ -24,10 +27,10 @@ const MAN: Record<string, ReactNode> = {
   "/giam-sat": <GiamSatBanCham />,
   "/ket-qua": <KetQuaDot />,
   "/ket-qua-cua-toi": <KetQuaCuaToi />,
-  "/phuc-tra": <ChuaLam tieuDe="Xét đơn phúc tra" maBaoCao="MH02" pr="PR-10" nguoi="Lương" />,
+  "/phuc-tra": <XetDonPhucTra />,
   "/luyen-tap": <ChuaLam tieuDe="Luyện tập" maBaoCao="MB06 · MB07" pr="PR-11" nguoi="Dũng" />,
-  "/bao-cao": <ChuaLam tieuDe="Báo cáo" maBaoCao="MB08 · MB09" pr="PR-12" nguoi="Lương" />,
-  "/bang-dieu-khien": <ChuaLam tieuDe="Bảng điều khiển" maBaoCao="MH03" pr="PR-12" nguoi="Lương" />,
+  "/bao-cao": <BaoCaoTongHop />,
+  "/bang-dieu-khien": <BangDieuKhienDss />,
   "/quan-tri": <QuanTri />,
 };
 

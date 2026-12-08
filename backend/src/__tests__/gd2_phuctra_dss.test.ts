@@ -1,0 +1,185 @@
+/**
+ * Kiểm thử tích hợp Giai đoạn 2 (PR-10 Phúc tra R1–R4 & PR-12 Báo cáo MB08/09, DSS QD1–QD6, ISR-I/ISR-R).
+ * - Kiểm tra cờ HTTT_PHAM_VI=thu-nghiem -> trả 404 toàn bộ API Giai đoạn 2.
+ * - Kiểm tra khi bật HTTT_PHAM_VI=day-du: R1–R4, chấm lại điều chỉnh KETQUA hợp lệ qua trigger TH1,
+ *   MB08/MB09, QD1–QD6, xử lý cảnh báo và lấy mẫu đối chứng ISR-R (5% + lệch > 2σ).
+ */
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { createApp } from "../app.js";
+import { kiemChuoiThayDoi } from "../core/audit.js";
+import type { Db } from "../core/db.js";
+import { seedDanhMuc } from "../seed/danh_muc.js";
+import { seedPhieuMau } from "../seed/phieu_mau.js";
+import { MAT_KHAU_MAU, seedTaiKhoan } from "../seed/tai_khoan.js";
+import { datLaiGioiHan } from "../server_modules/m01_auth/router.js";
+import { taoDbTam } from "./helpers.js";
+
+const app = createApp();
+let db: Db;
+let don: () => void;
+
+async function dangNhap(tenDangNhap: string, matKhau: string) {
+  datLaiGioiHan();
+  const agent = request.agent(app);
+  const res = await agent.post("/api/auth/login").send({ tenDangNhap, matKhau });
+  expect(res.status).toBe(200);
+  return agent;
+}
+
+beforeAll(async () => {
+  const tam = taoDbTam("gd2-phuctra-dss");
+  db = tam.db;
+  don = tam.don;
+  seedDanhMuc(db);
+  await seedTaiKhoan(db, { vong: 1000, hocVien: true });
+  seedPhieuMau(db);
+});
+
+afterAll(() => {
+  delete process.env.HTTT_PHAM_VI;
+  don();
+});
+
+describe("Cờ phạm vi HTTT_PHAM_VI=thu-nghiem ẩn toàn bộ API Giai đoạn 2", () => {
+  it("Trả 404 cho các API phúc tra, báo cáo và DSS khi HTTT_PHAM_VI=thu-nghiem", async () => {
+    delete process.env.HTTT_PHAM_VI;
+    const troLy = await dangNhap("troly_qh", MAT_KHAU_MAU.troLy);
+
+    expect((await troLy.get("/api/phuc-tra")).status).toBe(404);
+    expect((await troLy.get("/api/bao-cao/mb08")).status).toBe(404);
+    expect((await troLy.get("/api/bao-cao/mb09")).status).toBe(404);
+    expect((await troLy.get("/api/dss/tong-hop")).status).toBe(404);
+    expect((await troLy.post("/api/dss/doi-chung/lay-mau").send({ soKH: "KH2601" })).status).toBe(404);
+  });
+});
+
+describe("PR-10 (HTTT_PHAM_VI=day-du): Phúc tra R1–R4 & cập nhật KETQUA qua trigger", () => {
+  it("R1 quá hạn -> Không xem xét; hợp lệ -> Chờ phúc tra; R4 chặn trùng; phân công GK khác lần 1; chấm lại điều chỉnh KETQUA + MaKiemTra hợp lệ", async () => {
+    process.env.HTTT_PHAM_VI = "day-du";
+    try {
+      // Lấy 1 học viên đã có KETQUA 'Đã duyệt' kèm PHIEUCHAM 'Đã xác nhận' trong seed
+      const pc = db
+        .prepare(
+          `SELECT kq.SoKH, kq.MaHV, pc.SoPhieu, pc.MaCB, kh.HanPhucTra
+             FROM KETQUA kq
+             JOIN PHIEUCHAM pc ON pc.SoKH = kq.SoKH AND pc.MaHV = kq.MaHV AND pc.LanKT = 1 AND pc.TrangThai = 'Đã xác nhận'
+             JOIN KEHOACH kh ON kh.SoKH = kq.SoKH
+            WHERE kq.TrangThaiDuyet = 'Đã duyệt'
+            LIMIT 1`,
+        )
+        .get() as { SoKH: string; MaHV: string; SoPhieu: string; MaCB: string; HanPhucTra: string };
+      const ct1 = db
+        .prepare("SELECT Diem FROM CT_PHIEUCHAM WHERE SoPhieu = ? AND MaDT = 'DT01'")
+        .get(pc.SoPhieu) as { Diem: number };
+
+      const hv = await dangNhap(pc.MaHV, MAT_KHAU_MAU.hocVien);
+
+      // R1: Nộp sau HanPhucTra -> Không xem xét + tự sinh PHIEUTRALOI
+      const quaHan = await hv.post("/api/phuc-tra/don").send({
+        soKH: pc.SoKH,
+        ngayNop: "2099-12-31",
+        chiTiet: [{ maDT: "DT01", lyDoDeNghi: "Đề nghị xem lại điểm" }],
+      });
+      expect(quaHan.status).toBe(201);
+      expect(quaHan.body.trangThai).toBe("Không xem xét");
+      expect(quaHan.body.soPTL).toBeTruthy();
+
+      // Hợp lệ R1–R4 (nộp đúng hạn HanPhucTra) -> Chờ phúc tra
+      const hopLe = await hv.post("/api/phuc-tra/don").send({
+        soKH: pc.SoKH,
+        ngayNop: pc.HanPhucTra,
+        chiTiet: [{ maDT: "DT01", lyDoDeNghi: "Đề nghị chấm lại động tác 1" }],
+      });
+      expect(hopLe.status).toBe(201);
+      expect(hopLe.body.trangThai).toBe("Chờ phúc tra");
+      const soDon = hopLe.body.soDon as string;
+
+      // R4: Nộp lại cùng động tác DT01 trong cùng đợt -> Không xem xét
+      const trungR4 = await hv.post("/api/phuc-tra/don").send({
+        soKH: pc.SoKH,
+        ngayNop: pc.HanPhucTra,
+        chiTiet: [{ maDT: "DT01", lyDoDeNghi: "Nộp lần 2" }],
+      });
+      expect(trungR4.status).toBe(201);
+      expect(trungR4.body.trangThai).toBe("Không xem xét");
+      expect(trungR4.body.lyDoKhongXet).toContain("R4");
+
+      // Phân công giám khảo: trùng GK lần 1 -> 400; khác GK lần 1 -> 200
+      const troLy = await dangNhap("troly_qh", MAT_KHAU_MAU.troLy);
+      const trungGK = await troLy.post(`/api/phuc-tra/${soDon}/phan-cong`).send({ maCBPhucTra: pc.MaCB });
+      expect(trungGK.status).toBe(400);
+
+      const gkKhac = pc.MaCB === "CB101" ? "CB102" : "CB101";
+      const phanCong = await troLy.post(`/api/phuc-tra/${soDon}/phan-cong`).send({ maCBPhucTra: gkKhac });
+      expect(phanCong.status).toBe(200);
+
+      // Giám khảo khác chấm lại -> điều chỉnh điểm -> KETQUA cập nhật hợp lệ qua trigger TH1
+      const gkLogin = gkKhac === "CB102" ? "giamkhao02" : "giamkhao01";
+      const gkAgent = await dangNhap(gkLogin, MAT_KHAU_MAU.giamKhao);
+      const diemMoi = ct1.Diem >= 9 ? 6 : 10;
+      const chamLai = await gkAgent.post(`/api/phuc-tra/${soDon}/cham-lai`).send({
+        chiTiet: [{ maDT: "DT01", diemMoi }],
+      });
+      expect(chamLai.status).toBe(200);
+      expect(chamLai.body.ketLuan).toBe("Điều chỉnh");
+      expect(chamLai.body.diemTBMoi).toBeTypeOf("number");
+
+      // Kiểm tra toàn vẹn MaKiemTra sau khi điều chỉnh phúc tra
+      const quanTri = await dangNhap("quantri", MAT_KHAU_MAU.quanTri);
+      const quet = await quanTri.post("/api/quan-tri/quet-toan-ven");
+      expect(quet.status).toBe(200);
+      expect(quet.body.hopLe).toBe(true);
+      expect(kiemChuoiThayDoi(db).hopLe).toBe(true);
+    } finally {
+      delete process.env.HTTT_PHAM_VI;
+    }
+  });
+});
+
+describe("PR-12 (HTTT_PHAM_VI=day-du): Báo cáo MB08/MB09, DSS QD1–QD6 & ISR-R", () => {
+  it("Trả báo cáo MB08/MB09, tính QD1–QD6, xử lý cảnh báo và lấy mẫu đối chứng ISR-R", async () => {
+    process.env.HTTT_PHAM_VI = "day-du";
+    try {
+      const troLy = await dangNhap("troly_qh", MAT_KHAU_MAU.troLy);
+
+      // MB08 & MB09
+      const mb08 = await troLy.get("/api/bao-cao/mb08?soKH=KH2601");
+      expect(mb08.status).toBe(200);
+      expect(mb08.body.mau).toBe("MB08");
+      expect(mb08.body.donVi.length).toBeGreaterThan(0);
+
+      const mb09 = await troLy.get("/api/bao-cao/mb09?thang=2026-12");
+      expect(mb09.status).toBe(200);
+      expect(mb09.body.mau).toBe("MB09");
+      expect(mb09.body.donVi).toHaveLength(6);
+
+      // DSS tổng hợp (QD1–QD6 + ISR-I PHANTICH_TONGHOP)
+      const dss = await troLy.get("/api/dss/tong-hop?soKH=KH2601");
+      expect(dss.status).toBe(200);
+      expect(dss.body.phanTichDongTac).toHaveLength(7);
+      expect(dss.body.qd.qd1).toHaveLength(6);
+      expect(Array.isArray(dss.body.qd.qd6)).toBe(true);
+
+      // Nếu có cảnh báo mới -> test xử lý cảnh báo
+      const cbMoi = (dss.body.canhBao as Array<{ maCanhBao: string; trangThai: string }>).find(
+        (c) => c.trangThai === "Mới",
+      );
+      if (cbMoi) {
+        const xl = await troLy.post(`/api/dss/canh-bao/${cbMoi.maCanhBao}/xu-ly`).send({
+          quyetDinh: "Tăng cường 2 buổi luyện tập bổ sung trong tuần",
+        });
+        expect(xl.status).toBe(200);
+        expect(xl.body.trangThai).toBe("Đã xử lý");
+      }
+
+      // ISR-R: Lấy mẫu đối chứng 5% + lệch > 2σ
+      const mau = await troLy.post("/api/dss/doi-chung/lay-mau").send({ soKH: "KH2601" });
+      expect(mau.status).toBe(201);
+      expect(mau.body.soMauMoi).toBeGreaterThanOrEqual(1);
+    } finally {
+      delete process.env.HTTT_PHAM_VI;
+    }
+  });
+});
