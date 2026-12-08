@@ -68,7 +68,10 @@ export default function DeskApp() {
     [phieuList],
   );
   const soChoDongBo = useMemo(
-    () => phieuList.filter((p) => p.TrangThai === "Đã xác nhận" && p.DaDongBo === 0).length,
+    () =>
+      phieuList.filter(
+        (p) => (p.TrangThai === "Đã xác nhận" || p.TrangThai === "Vắng có lý do") && p.DaDongBo === 0,
+      ).length,
     [phieuList],
   );
 
@@ -76,10 +79,12 @@ export default function DeskApp() {
   useEffect(() => {
     if (!goi || !giamKhao || !online) return;
     const guiHeartbeat = () => {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (goi.khoaDongBo) headers["X-Khoa-Dong-Bo"] = goi.khoaDongBo;
       void fetch("/api/desk/heartbeat", {
         method: "POST",
         credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({
           maBan: goi.maBan,
           trangThai: "Trực tuyến",

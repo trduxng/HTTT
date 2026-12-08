@@ -57,8 +57,8 @@ export default function Bc0MoBan({ goiHienTai, onNapGoi, onDangNhapThanhCong }: 
     }
   }, [goiHienTai, maCBChon]);
 
-  const luuGoiVaoDb = async (goi: GoiDanhMuc) => {
-    const rec: GoiDanhMucRecord = { ...goi, napLuc: new Date().toISOString() };
+  const luuGoiVaoDb = async (goi: GoiDanhMuc, khoaDongBo?: string) => {
+    const rec: GoiDanhMucRecord = { ...goi, napLuc: new Date().toISOString(), ...(khoaDongBo ? { khoaDongBo } : {}) };
     await deskDb.GOI_DANHMUC.put(rec);
     onNapGoi(rec);
     setThongBao(`Đã nạp gói bàn ${rec.maBan} · Đợt ${rec.soKH} (${rec.hocVien.length} học viên) — mã băm hợp lệ.`);
@@ -77,8 +77,9 @@ export default function Bc0MoBan({ goiHienTai, onNapGoi, onDangNhapThanhCong }: 
       if (!res.ok) {
         throw new Error(data.thongBao || `Không tải được gói từ máy chủ (HTTP ${res.status}). Hãy đăng nhập Trợ lý ở chế độ Máy chủ hoặc chọn tệp JSON.`);
       }
+      const khoaDongBo = res.headers.get("X-Khoa-Dong-Bo") ?? undefined;
       const goi = await kiemTraHopLeGoi(data);
-      await luuGoiVaoDb(goi);
+      await luuGoiVaoDb(goi, khoaDongBo);
     } catch (err) {
       setLoi(err instanceof Error ? err.message : "Không tải được gói danh mục từ máy chủ");
     } finally {

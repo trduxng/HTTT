@@ -64,12 +64,21 @@ export type PhieuLo = {
   };
 };
 
+export type VangCoLyDoLo = {
+  soPhieu: string;
+  maHV: string;
+  maCB: string;
+  lyDoVang: string;
+  thoiDiem: string;
+};
+
 export type LoDongBo = {
   maLo: string;
   maBan: string;
   soKH: string;
   guiLuc: string;
   phieu: PhieuLo[];
+  vangCoLyDo?: VangCoLyDoLo[];
   maBam: string;
 };
 
@@ -77,4 +86,5 @@ export type KetQuaDongBo = {
   nhan: string[];
   xungDot: string[];
   tuChoi: Array<{ soPhieu: string; lyDo: string }>;
+  vangDaCapNhat?: string[];
 };

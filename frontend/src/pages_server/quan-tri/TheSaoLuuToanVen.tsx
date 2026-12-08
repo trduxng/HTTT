@@ -25,6 +25,7 @@ export function TheSaoLuuToanVen() {
   const [ketQuaQuet, setKetQuaQuet] = useState<KetQuaQuet | null>(null);
   const [dangChay, setDangChay] = useState(false);
   const [moXacNhanDon, setMoXacNhanDon] = useState(false);
+  const [tepPhucHoi, setTepPhucHoi] = useState<string | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
   const [thongBao, setThongBao] = useState<string | null>(null);
 
@@ -91,10 +92,49 @@ export function TheSaoLuuToanVen() {
     }
   };
 
+  const chayPhucHoi = async () => {
+    if (!tepPhucHoi) return;
+    const ten = tepPhucHoi;
+    setTepPhucHoi(null);
+    setDangChay(true);
+    setLoi(null);
+    setThongBao(null);
+    try {
+      const kq = await api<{ tenTep: string; banDuPhongTruocKhiPhucHoi: string }>(
+        `/quan-tri/sao-luu/${encodeURIComponent(ten)}/phuc-hoi`,
+        { method: "POST" },
+      );
+      setThongBao(`Đã phục hồi CSDL từ ${kq.tenTep} (đã tự tạo bản dự phòng ${kq.banDuPhongTruocKhiPhucHoi})`);
+      await tai();
+    } catch (e) {
+      setLoi(e instanceof LoiApi ? e.thongBao : "Không phục hồi được CSDL từ bản sao lưu");
+    } finally {
+      setDangChay(false);
+    }
+  };
+
   const cotSaoLuu: Cot<TepSaoLuu>[] = [
     { tieuDe: "Tên tệp sao lưu", o: (r) => <span className="font-mono text-xs">{r.tenTep}</span> },
     { tieuDe: "Dung lượng", o: (r) => fmtSize(r.kichThuoc), canPhai: true },
     { tieuDe: "Thời điểm tạo", o: (r) => <span className="tabular-nums">{r.thoiDiem}</span> },
+    {
+      tieuDe: "Thao tác",
+      canPhai: true,
+      o: (r) => (
+        <div className="flex justify-end gap-2">
+          <a
+            href={`/api/quan-tri/sao-luu/${encodeURIComponent(r.tenTep)}/tai`}
+            download={r.tenTep}
+            className="inline-flex items-center rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Tải về
+          </a>
+          <Button type="button" bien="nguy" disabled={dangChay} className="px-2.5 py-1 text-xs" onClick={() => setTepPhucHoi(r.tenTep)}>
+            Phục hồi
+          </Button>
+        </div>
+      ),
+    },
   ];
 
   return (
@@ -199,6 +239,15 @@ export function TheSaoLuuToanVen() {
         nhanXacNhan="Xoá ảnh hết hạn"
         onDong={() => setMoXacNhanDon(false)}
         onXacNhan={() => void chayDonMinhChung()}
+      />
+
+      <ConfirmDialog
+        mo={!!tepPhucHoi}
+        tieuDe="Phục hồi cơ sở dữ liệu"
+        noiDung={`Ghi đè cơ sở dữ liệu hiện tại bằng bản sao lưu ${tepPhucHoi ?? ""}? Hệ thống sẽ tự sao lưu bản hiện tại trước khi phục hồi.`}
+        nhanXacNhan="Phục hồi ngay"
+        onDong={() => setTepPhucHoi(null)}
+        onXacNhan={() => void chayPhucHoi()}
       />
     </div>
   );

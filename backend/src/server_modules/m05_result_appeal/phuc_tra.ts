@@ -79,11 +79,13 @@ export function phucTraRouter(): Router {
           `SELECT d.SoDon, d.SoKH, d.MaHV, hv.HoDem || ' ' || hv.Ten AS HoTenHV, hv.MaDV, dv.TenDV,
                   d.NgayNop, d.XacNhanDonVi, d.TrangThai, d.LyDoKhongXet,
                   pc.SoPhieu, pc.MaCB AS MaCBLan1, cb1.HoDem || ' ' || cb1.Ten AS TenCBLan1,
+                  mc.MaMC,
                   ptl.SoPTL, ptl.NgayLap AS NgayLapPTL, ptl.MaCBPhucTra, cb2.HoDem || ' ' || cb2.Ten AS TenCBPhucTra, ptl.KetLuan
              FROM DONPHUCTRA d
              JOIN HOCVIEN hv ON hv.MaHV = d.MaHV
              JOIN DONVI dv ON dv.MaDV = hv.MaDV
              LEFT JOIN PHIEUCHAM pc ON pc.SoKH = d.SoKH AND pc.MaHV = d.MaHV AND pc.LanKT = 1 AND pc.TrangThai = 'Đã xác nhận'
+             LEFT JOIN MINHCHUNG mc ON mc.SoPhieu = pc.SoPhieu
              LEFT JOIN CANBO cb1 ON cb1.MaCB = pc.MaCB
              LEFT JOIN PHIEUTRALOI ptl ON ptl.SoDon = d.SoDon
              LEFT JOIN CANBO cb2 ON cb2.MaCB = ptl.MaCBPhucTra
@@ -104,6 +106,7 @@ export function phucTraRouter(): Router {
         SoPhieu: string | null;
         MaCBLan1: string | null;
         TenCBLan1: string | null;
+        MaMC: string | null;
         SoPTL: string | null;
         NgayLapPTL: string | null;
         MaCBPhucTra: string | null;
@@ -148,6 +151,7 @@ export function phucTraRouter(): Router {
         lyDoKhongXet: d.LyDoKhongXet,
         maCBLan1: d.MaCBLan1,
         tenCBLan1: d.TenCBLan1,
+        maMC: d.MaMC,
         phieuTraLoi: d.SoPTL
           ? {
               soPTL: d.SoPTL,

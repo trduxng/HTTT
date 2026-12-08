@@ -4,7 +4,7 @@
  * - Tự làm mới mỗi 30 giây, không có nút chính trên đầu trang.
  * - Nhãn 100% tiếng Việt nghiệp vụ, không hiện tên bảng hay tên cột kỹ thuật.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent } from "react";
 
 import { api, LoiApi } from "../../shared/api";
 import { Button, Card, DataTable, Dialog, EmptyState, O, PageHeader, StatusBadge, kieuInput, type Cot, type MauTrangThai } from "../../shared/ui";
@@ -97,6 +97,7 @@ export default function GiamSatBanCham() {
   const [dangChonXD, setDangChonXD] = useState<DongXungDot | null>(null);
   const [lyDo, setLyDo] = useState("");
   const [dangXuLy, setDangXuLy] = useState(false);
+  const [dangNapUsb, setDangNapUsb] = useState(false);
 
   const tai = useCallback(
     async (imLang = false) => {
@@ -120,6 +121,31 @@ export default function GiamSatBanCham() {
     const id = setInterval(() => void tai(true), 30_000);
     return () => clearInterval(id);
   }, [tai]);
+
+  const nhapTepLoUsb = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setDangNapUsb(true);
+    setLoi(null);
+    setThongBao(null);
+    try {
+      const text = await file.text();
+      const lo = JSON.parse(text) as Record<string, unknown>;
+      const kq = await api<{ nhan: string[]; xungDot: string[]; tuChoi: Array<{ soPhieu: string; lyDo: string }>; vangDaCapNhat?: string[] }>(
+        "/sync/batch",
+        { method: "POST", body: lo },
+      );
+      setThongBao(
+        `Đã nạp tệp lô USB: Nhận ${kq.nhan.length}, Vắng bù ${kq.vangDaCapNhat?.length ?? 0}, Xung đột ${kq.xungDot.length}, Từ chối ${kq.tuChoi.length}`,
+      );
+      await tai(true);
+    } catch (err) {
+      setLoi(err instanceof LoiApi ? err.thongBao : err instanceof Error ? err.message : "Không đọc được tệp lô JSON từ USB");
+    } finally {
+      setDangNapUsb(false);
+    }
+  };
 
   const guiXuLy = async (quyetDinh: "giu-hien-tai" | "thay-the") => {
     if (!dangChonXD) return;
@@ -264,6 +290,10 @@ export default function GiamSatBanCham() {
                 ))}
               </select>
             )}
+            <label className="inline-flex cursor-pointer items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+              <span>{dangNapUsb ? "Đang nạp USB..." : "Nhập tệp lô USB"}</span>
+              <input type="file" accept="application/json,.json" disabled={dangNapUsb} onChange={(e) => void nhapTepLoUsb(e)} className="hidden" />
+            </label>
             <Button type="button" onClick={() => void tai(false)} disabled={dangTai}>
               {dangTai ? "Đang tải..." : "Làm mới"}
             </Button>

@@ -17,7 +17,7 @@ import { initDb, setDb, type Db } from "../core/db.js";
 import { DOT_HIEN_TAI } from "../seed/danh_muc.js";
 import { seedAll } from "../seed/seed_data.js";
 import { MAT_KHAU_MAU } from "../seed/tai_khoan.js";
-import { canonicalJson } from "./canonical.js";
+import { canonicalJson, taoKhoaDongBoBan } from "./canonical.js";
 
 type KetQuaKB = {
   ma: string;
@@ -256,12 +256,13 @@ async function chayKB5VaTH3(db: Db, mcDir: string): Promise<KetQuaKB> {
     const maBam = sha256(canonicalJson(payload));
     const lo = { ...payload, maBam };
 
+    const khoaBan01 = taoKhoaDongBoBan("BAN01");
     const t0 = performance.now();
-    const res1 = await request(app).post("/api/sync/batch").send(lo);
+    const res1 = await request(app).post("/api/sync/batch").set("X-Khoa-Dong-Bo", khoaBan01).send(lo);
     const ms = performance.now() - t0;
 
     // Gửi lặp để xác nhận idempotent (0 tạo trùng)
-    const res2 = await request(app).post("/api/sync/batch").send(lo);
+    const res2 = await request(app).post("/api/sync/batch").set("X-Khoa-Dong-Bo", khoaBan01).send(lo);
 
     // Kiểm tra TH3: đọc ảnh bình thường -> 200, tráo 1 byte trên đĩa -> 409 MINHCHUNG_BI_THAY_DOI
     const maMC = `MC-${phieu[0]!.soPhieu}`;

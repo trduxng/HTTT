@@ -28,8 +28,13 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
     () => phieuList.filter((p) => p.SoKH === goi.soKH && p.TrangThai === "Đã xác nhận" && p.DaDongBo === 0),
     [phieuList, goi.soKH],
   );
+  const phieuVangChoGui = useMemo(
+    () => phieuList.filter((p) => p.SoKH === goi.soKH && p.TrangThai === "Vắng có lý do" && p.DaDongBo === 0),
+    [phieuList, goi.soKH],
+  );
+  const tongChoGui = phieuChoGui.length + phieuVangChoGui.length;
   const phieuDaGui = useMemo(
-    () => phieuList.filter((p) => p.SoKH === goi.soKH && p.TrangThai === "Đã xác nhận" && p.DaDongBo === 1),
+    () => phieuList.filter((p) => p.SoKH === goi.soKH && (p.TrangThai === "Đã xác nhận" || p.TrangThai === "Vắng có lý do") && p.DaDongBo === 1),
     [phieuList, goi.soKH],
   );
   const phieuXungDot = useMemo(
@@ -47,14 +52,15 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
   }, [taiNhatKy]);
 
   const dongGoiLo = useCallback(async (): Promise<LoDongBo | null> => {
-    if (phieuChoGui.length === 0) return null;
+    if (phieuChoGui.length === 0 && phieuVangChoGui.length === 0) return null;
     const phieuLo: PhieuLo[] = [];
     for (const p of phieuChoGui) {
       const [cts, mc] = await Promise.all([
         deskDb.CT_PHIEUCHAM.where("SoPhieu").equals(p.SoPhieu).toArray(),
         deskDb.MINHCHUNG.where("SoPhieu").equals(p.SoPhieu).first(),
       ]);
-      if (cts.length !== 7 || !mc || !p.MaCBXacNhan || !p.ThoiDiemXacNhan || !p.MaKiemTra) {
+      const duSoDT = p.LanKT === 1 ? cts.length === 7 : cts.length >= 1;
+      if (!duSoDT || !mc || !p.MaCBXacNhan || !p.ThoiDiemXacNhan || !p.MaKiemTra) {
         continue;
       }
       phieuLo.push({
@@ -73,7 +79,16 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
         },
       });
     }
-    if (phieuLo.length === 0) return null;
+    const vangCoLyDo = phieuVangChoGui
+      .filter((p) => !!p.LyDoVang?.trim())
+      .map((p) => ({
+        soPhieu: p.SoPhieu,
+        maHV: p.MaHV,
+        maCB: p.MaCB,
+        lyDoVang: p.LyDoVang!.trim(),
+        thoiDiem: p.CapNhatLuc,
+      }));
+    if (phieuLo.length === 0 && vangCoLyDo.length === 0) return null;
 
     const guiLuc = new Date().toISOString();
     const maLo = `LO-${goi.maBan}-${Date.now()}`;
@@ -83,10 +98,11 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
       soKH: goi.soKH,
       guiLuc,
       phieu: phieuLo,
+      ...(vangCoLyDo.length > 0 ? { vangCoLyDo } : {}),
     };
     const maBam = await sha256Hex(canonicalJson(payload));
     return { ...payload, maBam };
-  }, [phieuChoGui, goi.maBan, goi.soKH]);
+  }, [phieuChoGui, phieuVangChoGui, goi.maBan, goi.soKH]);
 
   const guiLoLenMayChu = useCallback(
     async (lo: LoDongBo) => {
@@ -94,10 +110,12 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
       setLoi(null);
       setThongBao(null);
       try {
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (goi.khoaDongBo) headers["X-Khoa-Dong-Bo"] = goi.khoaDongBo;
         const res = await fetch("/api/sync/batch", {
           method: "POST",
           credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
+          headers,
           body: JSON.stringify(lo),
         });
         const data = (await res.json().catch(() => ({}))) as KetQuaDongBo & { thongBao?: string };
@@ -109,6 +127,9 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
           for (const sp of data.nhan ?? []) {
             await deskDb.PHIEUCHAM.update(sp, { DaDongBo: 1 });
           }
+          for (const sp of data.vangDaCapNhat ?? []) {
+            await deskDb.PHIEUCHAM.update(sp, { DaDongBo: 1 });
+          }
           for (const sp of data.xungDot ?? []) {
             await deskDb.PHIEUCHAM.update(sp, { TrangThai: "Xung đột", DaDongBo: 1 });
           }
@@ -118,18 +139,19 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
             SoKH: lo.soKH,
             GuiLuc: lo.guiLuc,
             TrangThai: "Đã gửi",
-            SoPhieuList: lo.phieu.map((p) => p.soPhieu),
+            SoPhieuList: [...lo.phieu.map((p) => p.soPhieu), ...(lo.vangCoLyDo ?? []).map((v) => v.soPhieu)],
             KetQua: {
               nhan: data.nhan ?? [],
               xungDot: data.xungDot ?? [],
               tuChoi: data.tuChoi ?? [],
+              vangDaCapNhat: data.vangDaCapNhat ?? [],
             },
           });
         });
 
         await Promise.all([onCapNhat(), taiNhatKy()]);
         setThongBao(
-          `Đồng bộ xong lô ${lo.maLo}: Nhận ${data.nhan?.length ?? 0}, Xung đột ${data.xungDot?.length ?? 0}, Từ chối ${data.tuChoi?.length ?? 0}.`,
+          `Đồng bộ xong lô ${lo.maLo}: Nhận ${data.nhan?.length ?? 0}, Vắng bù ${data.vangDaCapNhat?.length ?? 0}, Xung đột ${data.xungDot?.length ?? 0}, Từ chối ${data.tuChoi?.length ?? 0}.`,
         );
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Mất kết nối máy chủ — phiếu vẫn giữ trong hàng đợi.";
@@ -148,7 +170,7 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
         setDangGui(false);
       }
     },
-    [onCapNhat, taiNhatKy],
+    [goi.khoaDongBo, onCapNhat, taiNhatKy],
   );
 
   const guiLoNgay = useCallback(async () => {
@@ -166,14 +188,14 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
 
   // Tự thử gửi lại khi có mạng trở lại
   useEffect(() => {
-    if (online && phieuChoGui.length > 0 && !dangGui) {
+    if (online && tongChoGui > 0 && !dangGui) {
       // Chỉ tự động thử nếu trước đó từng có lô lỗi
       const coLoiGanNhat = nhatKy[0]?.TrangThai === "Lỗi";
       if (coLoiGanNhat) {
         void guiLoNgay();
       }
     }
-  }, [online, phieuChoGui.length, dangGui, nhatKy, guiLoNgay]);
+  }, [online, tongChoGui, dangGui, nhatKy, guiLoNgay]);
 
   const xuatTepUsb = async () => {
     setLoi(null);
@@ -220,7 +242,10 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border-2 border-amber-500 bg-amber-50 p-4">
           <div className="text-base font-semibold text-amber-950">Chờ gửi</div>
-          <div className="mt-1 text-3xl font-bold tabular-nums text-amber-900">{phieuChoGui.length}</div>
+          <div className="mt-1 text-3xl font-bold tabular-nums text-amber-900">{tongChoGui}</div>
+          {phieuVangChoGui.length > 0 && (
+            <div className="mt-1 text-xs font-semibold text-amber-900">Gồm {phieuVangChoGui.length} vắng có lý do</div>
+          )}
         </div>
         <div className="rounded-xl border-2 border-green-600 bg-green-50 p-4">
           <div className="text-base font-semibold text-green-950">Đã gửi</div>
@@ -257,7 +282,7 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            disabled={phieuChoGui.length === 0}
+            disabled={tongChoGui === 0}
             onClick={() => void xuatTepUsb()}
             className="min-h-[48px] rounded-lg border-2 border-slate-700 bg-white px-4 text-base font-bold text-slate-950 hover:bg-slate-100 disabled:opacity-50"
           >
@@ -271,11 +296,11 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
 
         <button
           type="button"
-          disabled={dangGui || phieuChoGui.length === 0}
+          disabled={dangGui || tongChoGui === 0}
           onClick={() => void guiLoNgay()}
           className="min-h-[52px] rounded-lg bg-blue-800 px-8 text-lg font-bold text-white hover:bg-blue-900 disabled:bg-slate-400"
         >
-          {dangGui ? "Đang gửi lô..." : `Gửi lô ngay (${phieuChoGui.length})`}
+          {dangGui ? "Đang gửi lô..." : `Gửi lô ngay (${tongChoGui})`}
         </button>
       </div>
 

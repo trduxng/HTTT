@@ -13,6 +13,7 @@ import type { GoiDanhMuc, KetQuaDongBo } from "./types";
 
 export type GoiDanhMucRecord = GoiDanhMuc & {
   napLuc: string;
+  khoaDongBo?: string;
 };
 
 export type PhieuChamRecord = {

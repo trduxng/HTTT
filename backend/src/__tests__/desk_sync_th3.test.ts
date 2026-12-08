@@ -16,7 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { maKiemTraPhieu, sha256 } from "../core/crypto.js";
 import type { Db } from "../core/db.js";
-import { canonicalJson } from "../desk_modules/canonical.js";
+import { canonicalJson, taoKhoaDongBoBan } from "../desk_modules/canonical.js";
 import { DOT_HIEN_TAI } from "../seed/danh_muc.js";
 import { seedAll } from "../seed/seed_data.js";
 import { MAT_KHAU_MAU } from "../seed/tai_khoan.js";
@@ -143,6 +143,9 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
       expect(hv).not.toHaveProperty("maGiaDanh");
     }
 
+    // Kiểm tra header khoá đồng bộ riêng của bàn chấm
+    expect(res.headers["x-khoa-dong-bo"]).toBe(taoKhoaDongBoBan("BAN01"));
+
     // Kiểm tra maBam SHA-256 toàn payload (trừ maBam)
     const { maBam, ...khongBam } = body;
     expect(maBam).toBe(sha256(canonicalJson(khongBam)));
@@ -196,14 +199,21 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
     // 1. Sai maBam -> 400 SAI_MA_BAM
     const resSaiBam = await request(app)
       .post("/api/sync/batch")
+      .set("X-Khoa-Dong-Bo", taoKhoaDongBoBan("BAN01"))
       .send({ ...lo1, maBam: "0".repeat(64) });
     expect(resSaiBam.status).toBe(400);
     expect(resSaiBam.body.maLoi).toBe("SAI_MA_BAM");
 
-    // 2. Gửi lô hợp lệ -> nhận 1 phiếu
-    const res1 = await request(app).post("/api/sync/batch").send(lo1);
+    // 1b. Thiếu/sai khoá đồng bộ bàn chấm (và không có phiên đăng nhập) -> 403
+    const resThieuKhoa = await request(app).post("/api/sync/batch").send(lo1);
+    expect(resThieuKhoa.status).toBe(403);
+    const resSaiKhoa = await request(app).post("/api/sync/batch").set("X-Khoa-Dong-Bo", "sai-khoa").send(lo1);
+    expect(resSaiKhoa.status).toBe(403);
+
+    // 2. Gửi lô hợp lệ kèm X-Khoa-Dong-Bo -> nhận 1 phiếu
+    const res1 = await request(app).post("/api/sync/batch").set("X-Khoa-Dong-Bo", taoKhoaDongBoBan("BAN01")).send(lo1);
     expect(res1.status).toBe(200);
-    expect(res1.body).toEqual({ nhan: [soPhieu1], xungDot: [], tuChoi: [] });
+    expect(res1.body).toEqual({ nhan: [soPhieu1], xungDot: [], tuChoi: [], vangDaCapNhat: [] });
 
     // Kiểm tra MaKiemTra được máy chủ tính lại bằng MUOI_TOAN_VEN và TrangThai = 'Đã xác nhận'
     const pcRow = db
@@ -221,10 +231,10 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
     );
     expect(pcRow.MaKiemTra).toBe(expectedMkt);
 
-    // 3. Idempotent: gửi lặp cùng lô không tạo bản trùng
-    const resLap = await request(app).post("/api/sync/batch").send(lo1);
+    // 3. Idempotent: gửi lặp cùng lô không tạo bản trùng (kể cả khi nạp qua cookie Trợ lý từ USB)
+    const resLap = await request(app).post("/api/sync/batch").set("Cookie", cookieTL).send(lo1);
     expect(resLap.status).toBe(200);
-    expect(resLap.body).toEqual({ nhan: [soPhieu1], xungDot: [], tuChoi: [] });
+    expect(resLap.body).toEqual({ nhan: [soPhieu1], xungDot: [], tuChoi: [], vangDaCapNhat: [] });
     const countPC = (db.prepare("SELECT COUNT(*) AS n FROM PHIEUCHAM WHERE SoPhieu = ?").get(soPhieu1) as { n: number }).n;
     expect(countPC).toBe(1);
 
@@ -253,15 +263,20 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
         },
       ],
     });
-    const resXD = await request(app).post("/api/sync/batch").send(lo2);
+    const resXD = await request(app).post("/api/sync/batch").set("X-Khoa-Dong-Bo", taoKhoaDongBoBan("BAN02")).send(lo2);
     expect(resXD.status).toBe(200);
-    expect(resXD.body).toEqual({ nhan: [], xungDot: [soPhieu2], tuChoi: [] });
+    expect(resXD.body).toEqual({ nhan: [], xungDot: [soPhieu2], tuChoi: [], vangDaCapNhat: [] });
     const pc2 = db.prepare("SELECT TrangThai FROM PHIEUCHAM WHERE SoPhieu = ?").get(soPhieu2) as { TrangThai: string };
     expect(pc2.TrangThai).toBe("Xung đột");
 
-    // 5. Heartbeat cập nhật BANCHAM và NHATKY_BAN
+    // 5. Heartbeat cập nhật BANCHAM và NHATKY_BAN (chặn khi thiếu khoá bàn)
+    const resHbBlock = await request(app)
+      .post("/api/desk/heartbeat")
+      .send({ maBan: "BAN04", trangThai: "Trực tuyến", soLuotChoDongBo: 3 });
+    expect(resHbBlock.status).toBe(403);
     const resHb = await request(app)
       .post("/api/desk/heartbeat")
+      .set("X-Khoa-Dong-Bo", taoKhoaDongBoBan("BAN04"))
       .send({ maBan: "BAN04", trangThai: "Trực tuyến", soLuotChoDongBo: 3 });
     expect(resHb.status).toBe(200);
     const ban4 = db.prepare("SELECT TrangThai FROM BANCHAM WHERE MaBan = 'BAN04'").get() as { TrangThai: string };

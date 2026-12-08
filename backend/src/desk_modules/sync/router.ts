@@ -8,15 +8,15 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { Router } from "express";
+import { Router, type Request } from "express";
 
 import { ghiThayDoi, ghiTruyCap, nowIso, todayIso } from "../../core/audit.js";
-import { mayTram, requireAuth, requireQuyen } from "../../core/auth.js";
+import { docCookie, docToken, mayTram, requireAuth, requireQuyen } from "../../core/auth.js";
 import { BACKEND_DIR } from "../../core/config.js";
 import { maKiemTraPhieu, sha256 } from "../../core/crypto.js";
 import { getDb } from "../../core/db.js";
 import { ApiError, duLieuSai, khongTimThay } from "../../core/errors.js";
-import { canonicalJson } from "../canonical.js";
+import { canonicalJson, khopKhoaDongBoBan } from "../canonical.js";
 
 const TRANG_THAI_BAN_HOP_LE = new Set(["Trực tuyến", "Ngoại tuyến", "Mất kết nối", "Hỏng"]);
 const HEX64 = /^[a-f0-9]{64}$/i;
@@ -45,14 +45,39 @@ export type PhieuTrongLo = {
   minhChung: MinhChungLo;
 };
 
+export type VangCoLyDoLo = {
+  soPhieu: string;
+  maHV: string;
+  maCB: string;
+  lyDoVang: string;
+  thoiDiem: string;
+};
+
 export type LoDongBoBody = {
   maLo: string;
   maBan: string;
   soKH: string;
   guiLuc: string;
   phieu: PhieuTrongLo[];
+  vangCoLyDo?: VangCoLyDoLo[];
   maBam: string;
 };
+
+/** Xác thực bàn chấm bằng header X-Khoa-Dong-Bo hoặc phiên đăng nhập VT03 (nạp tệp USB từ máy chủ). */
+function xacThucBanChamHoacMayChu(req: Request, maBan: string): { maND: string | null } {
+  const khoaHeader = typeof req.headers["x-khoa-dong-bo"] === "string" ? req.headers["x-khoa-dong-bo"] : undefined;
+  if (khoaHeader) {
+    if (!khopKhoaDongBoBan(maBan, khoaHeader)) {
+      throw new ApiError(403, "SAI_KHOA_BAN", `Khoá đồng bộ của bàn ${maBan} không hợp lệ`);
+    }
+    return { maND: null };
+  }
+  const tok = docToken(docCookie(req));
+  if (tok && tok.exp > Date.now() && (tok.vt === "VT03" || tok.vt === "VT02")) {
+    return { maND: tok.nd };
+  }
+  throw new ApiError(403, "THIEU_KHOA_BAN", "Yêu cầu khoá đồng bộ bàn chấm (X-Khoa-Dong-Bo) hoặc phiên đăng nhập hợp lệ");
+}
 
 function thuMucMinhChung(): string {
   return process.env.HTTT_MINHCHUNG_DIR ?? path.join(BACKEND_DIR, "data", "minhchung");
@@ -103,14 +128,14 @@ export function syncRouter(): Router {
 
       // Kiểm tra mã băm SHA-256 toàn lô (trừ trường maBam).
       // Hỗ trợ kiểm theo cấu trúc chuẩn của contracts/lo-dong-bo (bỏ duLieuBase64 nếu băm không gồm nó, hoặc gồm toàn bộ).
-      const payloadFull = {
+      const payloadFull: Record<string, unknown> = {
         maLo: body.maLo,
         maBan: body.maBan,
         soKH: body.soKH,
         guiLuc: body.guiLuc,
         phieu: body.phieu,
       };
-      const payloadContractOnly = {
+      const payloadContractOnly: Record<string, unknown> = {
         maLo: body.maLo,
         maBan: body.maBan,
         soKH: body.soKH,
@@ -122,6 +147,10 @@ export function syncRouter(): Router {
             : p.minhChung,
         })),
       };
+      if (Array.isArray(body.vangCoLyDo)) {
+        payloadFull.vangCoLyDo = body.vangCoLyDo;
+        payloadContractOnly.vangCoLyDo = body.vangCoLyDo;
+      }
       const gotHash = body.maBam.toLowerCase();
       const okHash =
         sha256(canonicalJson(payloadFull)) === gotHash ||
@@ -134,6 +163,8 @@ export function syncRouter(): Router {
         .prepare("SELECT MaBan, MaBai FROM BANCHAM WHERE MaBan = ?")
         .get(body.maBan) as { MaBan: string; MaBai: string } | undefined;
       if (!ban) throw khongTimThay(`bàn chấm ${body.maBan}`);
+
+      const nguoiDongBo = xacThucBanChamHoacMayChu(req, ban.MaBan);
 
       const kh = db.prepare("SELECT SoKH FROM KEHOACH WHERE SoKH = ?").get(body.soKH) as { SoKH: string } | undefined;
       if (!kh) throw khongTimThay(`đợt kiểm tra ${body.soKH}`);
@@ -156,6 +187,7 @@ export function syncRouter(): Router {
       const nhan: string[] = [];
       const xungDot: string[] = [];
       const tuChoi: Array<{ soPhieu: string; lyDo: string }> = [];
+      const vangDaCapNhat: string[] = [];
       const tepCanGhi: Array<{ duongDanTuyetDoi: string; buffer: Buffer }> = [];
       const thoiDiemDongBo = nowIso();
       const homNay = todayIso();
@@ -218,8 +250,15 @@ export function syncRouter(): Router {
             tuChoi.push({ soPhieu: sp, lyDo: "Người xác nhận không được trùng giám khảo chấm" });
             continue;
           }
-          if (!Array.isArray(p.chiTiet) || p.chiTiet.length !== 7) {
-            tuChoi.push({ soPhieu: sp, lyDo: "Phiếu chấm phải có đủ 7 động tác" });
+          const hopLeSoDT =
+            p.lanKT === 1
+              ? Array.isArray(p.chiTiet) && p.chiTiet.length === 7
+              : Array.isArray(p.chiTiet) && p.chiTiet.length >= 1 && p.chiTiet.length <= 7;
+          if (!hopLeSoDT) {
+            tuChoi.push({
+              soPhieu: sp,
+              lyDo: p.lanKT === 1 ? "Phiếu chấm lần 1 phải có đủ 7 động tác" : "Phiếu chấm lại phải có từ 1 đến 7 động tác",
+            });
             continue;
           }
 
@@ -364,6 +403,32 @@ export function syncRouter(): Router {
           nhan.push(sp);
         }
 
+        // Đồng bộ danh sách vắng có lý do từ bàn chấm -> cập nhật CT_DSDUKIEMTRA sang 'Kiểm tra bù'.
+        if (Array.isArray(body.vangCoLyDo) && body.vangCoLyDo.length > 0) {
+          const stmtTimCTDS = db.prepare(
+            `SELECT ct.SoDS, ct.TrangThai
+               FROM CT_DSDUKIEMTRA ct
+               JOIN DSDUKIEMTRA ds ON ds.SoDS = ct.SoDS
+              WHERE ds.SoKH = ? AND ct.MaHV = ?
+              LIMIT 1`,
+          );
+          const stmtCapNhatVang = db.prepare(
+            "UPDATE CT_DSDUKIEMTRA SET TrangThai = 'Kiểm tra bù', LyDoVang = ? WHERE SoDS = ? AND MaHV = ?",
+          );
+          for (const v of body.vangCoLyDo) {
+            const maHV = String(v.maHV ?? "").trim();
+            const lyDoVang = String(v.lyDoVang ?? "").trim();
+            if (!maHV || !lyDoVang) continue;
+            const ctRow = stmtTimCTDS.get(body.soKH!, maHV) as { SoDS: string; TrangThai: string } | undefined;
+            if (!ctRow) continue;
+            stmtCapNhatVang.run(lyDoVang, ctRow.SoDS, maHV);
+            if (nguoiDongBo.maND) {
+              ghiThayDoi(db, "CT_DSDUKIEMTRA", `${ctRow.SoDS}:${maHV}`, "TrangThai", ctRow.TrangThai, "Kiểm tra bù", nguoiDongBo.maND, lyDoVang);
+            }
+            vangDaCapNhat.push(v.soPhieu || maHV);
+          }
+        }
+
         // Cập nhật trạng thái bàn chấm và nhật ký bàn.
         db.prepare("UPDATE BANCHAM SET TrangThai = 'Trực tuyến', LanDongBoCuoi = ? WHERE MaBan = ?").run(
           thoiDiemDongBo,
@@ -372,7 +437,7 @@ export function syncRouter(): Router {
         db.prepare(
           "INSERT OR REPLACE INTO NHATKY_BAN (MaBan, ThoiDiem, TrangThai, SoLuotChoDongBo) VALUES (?,?,?,?)",
         ).run(ban.MaBan, thoiDiemDongBo, "Trực tuyến", 0);
-        ghiTruyCap(db, req.nd?.maND ?? null, mayTram(req), `DONG_BO_${body.maLo}`.slice(0, 60), "Thành công");
+        ghiTruyCap(db, nguoiDongBo.maND ?? req.nd?.maND ?? null, mayTram(req), `DONG_BO_${body.maLo}`.slice(0, 60), "Thành công");
       })();
 
       // Sau khi transaction SQLite thành công mới ghi tệp ảnh xuống đĩa.
@@ -383,7 +448,7 @@ export function syncRouter(): Router {
         }
       }
 
-      res.json({ nhan, xungDot, tuChoi });
+      res.json({ nhan, xungDot, tuChoi, vangDaCapNhat });
     } catch (err) {
       next(err);
     }
@@ -403,6 +468,8 @@ export function syncRouter(): Router {
 
       const ban = db.prepare("SELECT MaBan FROM BANCHAM WHERE MaBan = ?").get(maBan) as { MaBan: string } | undefined;
       if (!ban) throw khongTimThay(`bàn chấm ${maBan}`);
+
+      xacThucBanChamHoacMayChu(req, ban.MaBan);
 
       const trangThai = body.trangThai && TRANG_THAI_BAN_HOP_LE.has(body.trangThai) ? body.trangThai : "Trực tuyến";
       const soCho =

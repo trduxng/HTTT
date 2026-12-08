@@ -11,7 +11,7 @@ import { applyScope, mayTram, requireAuth, requireQuyen } from "../../core/auth.
 import { sha256 } from "../../core/crypto.js";
 import { getDb, type Db } from "../../core/db.js";
 import { duLieuSai, khongCoQuyen, khongTimThay } from "../../core/errors.js";
-import { canonicalJson } from "../canonical.js";
+import { canonicalJson, taoKhoaDongBoBan } from "../canonical.js";
 
 type TrangThaiDanhSach = "Chưa gửi" | "Chờ đối chiếu" | "Sai lệch" | "Trả lại" | "Đã chốt";
 
@@ -550,6 +550,7 @@ export function m04ScoringRouter(): Router {
       const maBam = sha256(canonicalJson(payloadKhongMaBam));
       ghiTruyCap(db, req.nd!.maND, mayTram(req), `XUAT_GOI_${ban.MaBan}`, "Thành công");
 
+      res.setHeader("X-Khoa-Dong-Bo", taoKhoaDongBoBan(ban.MaBan));
       res.json({ ...payloadKhongMaBam, maBam });
     } catch (err) {
       next(err);
