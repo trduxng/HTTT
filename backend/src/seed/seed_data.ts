@@ -25,7 +25,19 @@ if (isMain) {
   const file = dbPath();
   console.log(`Tạo CSDL mẫu tại ${file} (xoá bản cũ nếu có)...`);
   const t0 = Date.now();
-  const db = initDb(file, true);
+  let db: Db;
+  try {
+    db = initDb(file, true);
+  } catch (e) {
+    const ma = (e as NodeJS.ErrnoException).code;
+    if (ma === "EBUSY" || ma === "EPERM") {
+      console.error(`\nKHÔNG xoá được ${file}: tệp đang bị chương trình khác mở (${ma}).`);
+      console.error("Hãy bấm Ctrl+C để tắt `npm run dev` ở backend (và mọi cửa sổ đang mở CSDL), rồi chạy lại `npm run seed`.");
+      console.error("CSDL cũ vẫn giữ nguyên, chưa có tài khoản mẫu mới.\n");
+      process.exit(1);
+    }
+    throw e;
+  }
   await seedAll(db);
   const hv = (db.prepare("SELECT COUNT(*) AS n FROM HOCVIEN").get() as { n: number }).n;
   const nd = (db.prepare("SELECT COUNT(*) AS n FROM NGUOIDUNG").get() as { n: number }).n;
