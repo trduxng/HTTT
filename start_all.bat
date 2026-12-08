@@ -9,14 +9,14 @@ echo ============================================================
 where node >nul 2>nul || (echo [LOI] Chua cai Node.js 20 tro len. & pause & exit /b 1)
 
 if not exist "backend\node_modules" (
-  echo [1/4] Cai thu vien may chu (bo qua build native better-sqlite3)...
+  echo [1/4] Cai thu vien may chu - bo qua build native better-sqlite3...
   pushd backend & call npm ci --ignore-scripts & popd
 ) else ( echo [1/4] Da co thu vien may chu )
 
 if not exist "frontend\node_modules" (
   echo [2/4] Cai thu vien giao dien...
   pushd frontend & call npm ci & popd
-)
+) else ( echo [2/4] Da co thu vien giao dien )
 if not exist "frontend\dist\index.html" (
   echo [2/4] Dong goi giao dien...
   pushd frontend & call npm run build & popd
@@ -37,3 +37,7 @@ if "%HTTT_HTTPS%"=="1" (
 echo [4/4] Khoi dong may chu tai %URL_MO% ...
 start "" %URL_MO%
 pushd backend & call npm start & popd
+if errorlevel 1 (
+  echo [LOI] May chu dung dot ngot. Kiem tra lai cong 3000 hoac Node.js.
+  pause
+)

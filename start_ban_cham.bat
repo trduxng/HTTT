@@ -14,7 +14,7 @@ if not exist "frontend\node_modules" (
 ) else ( echo [1/3] Da co thu vien giao dien )
 
 if not exist "frontend\dist\index.html" (
-  echo [2/3] Dong goi ban build PWA (Service Worker + Manifest)...
+  echo [2/3] Dong goi ban build PWA - Service Worker va Manifest...
   pushd frontend & call npm run build & popd
 ) else ( echo [2/3] Da co ban dong goi PWA tai frontend\dist )
 
@@ -23,3 +23,7 @@ rem preview.proxy trong vite.config.ts tu chuyen /api ve may chu tieu doan (cong
 echo [3/3] Khoi dong Ban cham PWA tai http://localhost:4173/ban-cham ...
 start "" http://localhost:4173/ban-cham
 pushd frontend & call npx vite preview --port 4173 --strictPort --host & popd
+if errorlevel 1 (
+  echo [LOI] Ban cham PWA dung dot ngot. Kiem tra lai cong 4173 hoac frontend\dist.
+  pause
+)
