@@ -7,7 +7,6 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import { AppShell } from "../shared/AppShell";
 import { AuthProvider, useAuth } from "../shared/auth";
-import ChuaLam from "./ChuaLam";
 import DangNhap from "./DangNhap";
 import BangDieuKhienDss from "./bang-dieu-khien";
 import BaoCaoTongHop from "./bao-cao";
@@ -16,6 +15,7 @@ import DotKiemTra from "./dot-kiem-tra";
 import GiamSatBanCham from "./giam-sat";
 import KetQuaDot from "./ket-qua";
 import KetQuaCuaToi from "./ket-qua-cua-toi";
+import LuyenTap from "./luyen-tap";
 import XetDonPhucTra from "./phuc-tra";
 import QuanTri from "./quan-tri";
 import TongQuan from "./tong-quan";
@@ -28,7 +28,7 @@ const MAN: Record<string, ReactNode> = {
   "/ket-qua": <KetQuaDot />,
   "/ket-qua-cua-toi": <KetQuaCuaToi />,
   "/phuc-tra": <XetDonPhucTra />,
-  "/luyen-tap": <ChuaLam tieuDe="Luyện tập" maBaoCao="MB06 · MB07" pr="PR-11" nguoi="Dũng" />,
+  "/luyen-tap": <LuyenTap />,
   "/bao-cao": <BaoCaoTongHop />,
   "/bang-dieu-khien": <BangDieuKhienDss />,
   "/quan-tri": <QuanTri />,
