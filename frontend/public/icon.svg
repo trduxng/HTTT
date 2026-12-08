@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <rect width="192" height="192" rx="32" fill="#1e3a8a" />
+  <polygon points="96,24 109,62 150,62 117,86 129,124 96,101 63,124 75,86 42,62 83,62" fill="#facc15" />
+  <text x="96" y="164" text-anchor="middle" font-family="system-ui, sans-serif" font-size="28" font-weight="700" fill="#ffffff">BÀN CHẤM</text>
+</svg>

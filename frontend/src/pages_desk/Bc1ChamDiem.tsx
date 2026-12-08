@@ -1,0 +1,600 @@
+/**
+ * BC-1: Chấm điểm tại bàn (giao diện sáng tương phản cao ngoài trời, chữ >= 16px, nút điểm >= 48px).
+ * - Trái: danh sách học viên trong gói + ô tìm mã/tên + bộ lọc "Chưa chấm".
+ * - Phải: đầu phiếu (ảnh thẻ + họ tên + mã HV + đơn vị) + nút phụ "Vắng có lý do",
+ *   7 dòng động tác với nút chọn nhanh điểm (0..DiemToiDa) + ô điểm lẻ + chọn lỗi theo động tác,
+ *   chụp ảnh phiếu giấy (<input type="file" accept="image/*" capture="environment">) nén JPEG + SHA-256,
+ *   nút chính "Lưu phiếu" (khoá khi thiếu 1 trong 7 điểm), ghi chú "AI chấm: hướng phát triển, chưa tích hợp".
+ */
+import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+
+import { deskDb, taoPhieuMacDinh, type GoiDanhMucRecord, type PhieuChamRecord } from "./db";
+import { nenAnhVaBam, type AnhDaNen } from "./imageUtils";
+import type { GiamKhaoGoi, HocVienGoi } from "./types";
+
+type Props = {
+  goi: GoiDanhMucRecord;
+  giamKhao: GiamKhaoGoi;
+  phieuList: PhieuChamRecord[];
+  onCapNhat: () => Promise<void>;
+};
+
+function taoSoPhieu(soKH: string, maBan: string, maHV: string, lanKT: number): string {
+  const kh = soKH.replace(/^KH/i, "");
+  return `PC${kh}-${maBan}-${maHV}-L${lanKT}`;
+}
+
+export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Props) {
+  const [tuKhoa, setTuKhoa] = useState("");
+  const [chiChuaCham, setChiChuaCham] = useState(true);
+  const [maHVChon, setMaHVChon] = useState<string>(goi.hocVien[0]?.maHV ?? "");
+  const [diemMap, setDiemMap] = useState<Record<string, number | undefined>>({});
+  const [loiMap, setLoiMap] = useState<Record<string, string>>({});
+  const [anh, setAnh] = useState<AnhDaNen | null>(null);
+  const [dangNenAnh, setDangNenAnh] = useState(false);
+  const [dangLuu, setDangLuu] = useState(false);
+  const [thongBao, setThongBao] = useState<string | null>(null);
+  const [canhBao, setCanhBao] = useState<string | null>(null);
+
+  // Hộp thoại vắng có lý do
+  const [moVang, setMoVang] = useState(false);
+  const [lyDoVang, setLyDoVang] = useState("");
+
+  const phieuTheoHV = useMemo(() => {
+    const m = new Map<string, PhieuChamRecord>();
+    for (const p of phieuList) {
+      if (p.SoKH === goi.soKH) m.set(p.MaHV, p);
+    }
+    return m;
+  }, [phieuList, goi.soKH]);
+
+  const hvLoc = useMemo(() => {
+    const q = tuKhoa.trim().toLowerCase();
+    return goi.hocVien.filter((hv) => {
+      const p = phieuTheoHV.get(hv.maHV);
+      if (chiChuaCham && p && p.TrangThai !== "Chưa xác nhận") return false;
+      if (chiChuaCham && p && !p.GhiChuTraLai) return false;
+      if (!q) return true;
+      return (
+        hv.maHV.toLowerCase().includes(q) ||
+        hv.hoTenChe.toLowerCase().includes(q) ||
+        hv.maDV.toLowerCase().includes(q)
+      );
+    });
+  }, [goi.hocVien, phieuTheoHV, chiChuaCham, tuKhoa]);
+
+  const hvHienTai: HocVienGoi | undefined = useMemo(
+    () => goi.hocVien.find((h) => h.maHV === maHVChon) ?? hvLoc[0],
+    [goi.hocVien, maHVChon, hvLoc],
+  );
+
+  const phieuHienTai = hvHienTai ? phieuTheoHV.get(hvHienTai.maHV) : undefined;
+  const daKhoa = phieuHienTai?.TrangThai === "Đã xác nhận" || phieuHienTai?.TrangThai === "Xung đột";
+
+  // Nạp lại điểm + ảnh nếu học viên đã có phiếu cục bộ
+  useEffect(() => {
+    let huy = false;
+    const nap = async () => {
+      setThongBao(null);
+      setCanhBao(null);
+      if (!hvHienTai) {
+        setDiemMap({});
+        setLoiMap({});
+        setAnh(null);
+        return;
+      }
+      const p = phieuTheoHV.get(hvHienTai.maHV);
+      if (!p) {
+        setDiemMap({});
+        setLoiMap({});
+        setAnh(null);
+        return;
+      }
+      const [cts, mc] = await Promise.all([
+        deskDb.CT_PHIEUCHAM.where("SoPhieu").equals(p.SoPhieu).toArray(),
+        deskDb.MINHCHUNG.where("SoPhieu").equals(p.SoPhieu).first(),
+      ]);
+      if (huy) return;
+      const dMap: Record<string, number | undefined> = {};
+      const lMap: Record<string, string> = {};
+      for (const ct of cts) {
+        dMap[ct.MaDT] = ct.Diem;
+        if (ct.MaLoi) lMap[ct.MaDT] = ct.MaLoi;
+      }
+      setDiemMap(dMap);
+      setLoiMap(lMap);
+      setAnh(
+        mc
+          ? {
+              tenTep: mc.TenTep,
+              dataUrl: mc.DataUrl,
+              base64: mc.Base64,
+              maBamTep: mc.MaBamTep,
+              kichThuoc: Math.round((mc.Base64.length * 3) / 4),
+            }
+          : null,
+      );
+    };
+    void nap();
+    return () => {
+      huy = true;
+    };
+  }, [hvHienTai, phieuTheoHV]);
+
+  const loiTheoDT = useMemo(() => {
+    const map = new Map<string, typeof goi.loi>();
+    for (const l of goi.loi) {
+      const arr = map.get(l.maDT) ?? [];
+      arr.push(l);
+      map.set(l.maDT, arr);
+    }
+    return map;
+  }, [goi.loi]);
+
+  const dongTacThieu = useMemo(
+    () => goi.dongTac.filter((dt) => diemMap[dt.maDT] === undefined || Number.isNaN(diemMap[dt.maDT])),
+    [goi.dongTac, diemMap],
+  );
+
+  const diemTB = useMemo(() => {
+    const vals = goi.dongTac.map((dt) => diemMap[dt.maDT]).filter((v): v is number => typeof v === "number" && !Number.isNaN(v));
+    if (vals.length === 0) return null;
+    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    return (Math.round(avg * 100) / 100).toFixed(2);
+  }, [goi.dongTac, diemMap]);
+
+  const datDiem = (maDT: string, giaTri: number, diemToiDa: number) => {
+    if (daKhoa) return;
+    if (!Number.isFinite(giaTri) || giaTri < 0 || giaTri > diemToiDa) {
+      setCanhBao(`Điểm phải nằm trong khoảng 0 đến ${diemToiDa}`);
+      return;
+    }
+    setCanhBao(null);
+    setDiemMap((prev) => ({ ...prev, [maDT]: Math.round(giaTri * 100) / 100 }));
+  };
+
+  const xuLyChupAnh = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setDangNenAnh(true);
+    setCanhBao(null);
+    try {
+      const kq = await nenAnhVaBam(file, `${hvHienTai?.maHV ?? "phieu"}.jpg`);
+      setAnh(kq);
+    } catch (err) {
+      setCanhBao(err instanceof Error ? err.message : "Không xử lý được ảnh phiếu giấy");
+    } finally {
+      setDangNenAnh(false);
+    }
+  };
+
+  const chuyenHocVienKeTiep = (daChamMaHV: string) => {
+    const idx = goi.hocVien.findIndex((h) => h.maHV === daChamMaHV);
+    const keTiep =
+      goi.hocVien.slice(idx + 1).find((h) => !phieuTheoHV.has(h.maHV)) ??
+      goi.hocVien.find((h) => h.maHV !== daChamMaHV && !phieuTheoHV.has(h.maHV));
+    if (keTiep) setMaHVChon(keTiep.maHV);
+  };
+
+  const luuPhieu = async () => {
+    if (!hvHienTai || daKhoa) return;
+    if (dongTacThieu.length > 0) {
+      setCanhBao(`Còn thiếu điểm: ${dongTacThieu.map((d) => `Động tác ${d.thuTu}`).join(", ")}`);
+      return;
+    }
+    setDangLuu(true);
+    setCanhBao(null);
+    setThongBao(null);
+    try {
+      const soPhieu = phieuHienTai?.SoPhieu ?? taoSoPhieu(goi.soKH, goi.maBan, hvHienTai.maHV, 1);
+      const ngayCham = new Date().toISOString().slice(0, 10);
+      const record = taoPhieuMacDinh({
+        SoPhieu: soPhieu,
+        SoKH: goi.soKH,
+        MaHV: hvHienTai.maHV,
+        LanKT: 1,
+        MaCB: giamKhao.maCB,
+        MaBai: goi.maBai,
+        NgayCham: ngayCham,
+        TrangThai: "Chưa xác nhận",
+        MaCBXacNhan: null,
+        MaBan: goi.maBan,
+        DaDongBo: 0,
+        ThoiDiemXacNhan: null,
+        MaKiemTra: null,
+        GhiChuTraLai: null,
+        LyDoVang: null,
+      });
+
+      await deskDb.transaction("rw", deskDb.PHIEUCHAM, deskDb.CT_PHIEUCHAM, deskDb.MINHCHUNG, async () => {
+        await deskDb.PHIEUCHAM.put(record);
+        await deskDb.CT_PHIEUCHAM.where("SoPhieu").equals(soPhieu).delete();
+        await deskDb.CT_PHIEUCHAM.bulkPut(
+          goi.dongTac.map((dt) => ({
+            SoPhieu: soPhieu,
+            MaDT: dt.maDT,
+            Diem: diemMap[dt.maDT]!,
+            MaLoi: loiMap[dt.maDT] || null,
+          })),
+        );
+        if (anh) {
+          await deskDb.MINHCHUNG.where("SoPhieu").equals(soPhieu).delete();
+          await deskDb.MINHCHUNG.put({
+            MaMC: `MC-${soPhieu}`,
+            SoPhieu: soPhieu,
+            TenTep: anh.tenTep,
+            DataUrl: anh.dataUrl,
+            Base64: anh.base64,
+            ThoiDiemGhi: new Date().toISOString(),
+            MaBamTep: anh.maBamTep,
+          });
+        }
+      });
+
+      await onCapNhat();
+      setThongBao(`Đã lưu phiếu ${hvHienTai.maHV} (${hvHienTai.hoTenChe}) — chờ tổ trưởng xác nhận.`);
+      chuyenHocVienKeTiep(hvHienTai.maHV);
+    } catch (err) {
+      setCanhBao(err instanceof Error ? err.message : "Lỗi khi lưu phiếu chấm");
+    } finally {
+      setDangLuu(false);
+    }
+  };
+
+  const luuVangCoLyDo = async () => {
+    if (!hvHienTai || daKhoa) return;
+    if (!lyDoVang.trim()) {
+      setCanhBao("Vui lòng nhập lý do vắng");
+      return;
+    }
+    const soPhieu = phieuHienTai?.SoPhieu ?? taoSoPhieu(goi.soKH, goi.maBan, hvHienTai.maHV, 1);
+    const record = taoPhieuMacDinh({
+      SoPhieu: soPhieu,
+      SoKH: goi.soKH,
+      MaHV: hvHienTai.maHV,
+      LanKT: 1,
+      MaCB: giamKhao.maCB,
+      MaBai: goi.maBai,
+      NgayCham: new Date().toISOString().slice(0, 10),
+      TrangThai: "Vắng có lý do",
+      MaCBXacNhan: null,
+      MaBan: goi.maBan,
+      DaDongBo: 0,
+      ThoiDiemXacNhan: null,
+      MaKiemTra: null,
+      GhiChuTraLai: null,
+      LyDoVang: lyDoVang.trim(),
+    });
+    await deskDb.PHIEUCHAM.put(record);
+    await onCapNhat();
+    setMoVang(false);
+    setLyDoVang("");
+    setThongBao(`Đã ghi nhận ${hvHienTai.maHV} vắng có lý do (kiểm tra bù).`);
+    chuyenHocVienKeTiep(hvHienTai.maHV);
+  };
+
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_1fr]">
+      {/* Cột trái: Danh sách học viên */}
+      <aside className="flex flex-col rounded-xl border-2 border-slate-300 bg-white p-4">
+        <div className="space-y-3">
+          <input
+            type="search"
+            value={tuKhoa}
+            onChange={(e) => setTuKhoa(e.target.value)}
+            placeholder="Tìm mã HV, họ tên, đơn vị..."
+            className="min-h-[48px] w-full rounded-lg border-2 border-slate-400 px-3 text-base text-slate-950"
+          />
+          <label className="flex cursor-pointer items-center gap-2 text-base font-semibold text-slate-900">
+            <input
+              type="checkbox"
+              checked={chiChuaCham}
+              onChange={(e) => setChiChuaCham(e.target.checked)}
+              className="h-5 w-5 rounded border-slate-500"
+            />
+            Chỉ hiện chưa chấm ({goi.hocVien.length - phieuTheoHV.size}/{goi.hocVien.length})
+          </label>
+        </div>
+
+        <div className="mt-3 max-h-[65vh] flex-1 space-y-2 overflow-y-auto pr-1">
+          {hvLoc.map((hv) => {
+            const p = phieuTheoHV.get(hv.maHV);
+            const chon = hvHienTai?.maHV === hv.maHV;
+            return (
+              <button
+                key={hv.maHV}
+                type="button"
+                onClick={() => setMaHVChon(hv.maHV)}
+                className={`w-full rounded-lg border-2 p-3 text-left transition-colors ${
+                  chon
+                    ? "border-blue-800 bg-blue-50 text-slate-950"
+                    : "border-slate-200 bg-white text-slate-900 hover:border-slate-400"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-base font-bold">{hv.maHV}</span>
+                  <span className="rounded bg-slate-200 px-2 py-0.5 text-sm font-semibold text-slate-900">{hv.maDV}</span>
+                </div>
+                <div className="mt-1 text-base font-semibold">{hv.hoTenChe}</div>
+                {p && (
+                  <div
+                    className={`mt-1 text-sm font-bold ${
+                      p.TrangThai === "Đã xác nhận"
+                        ? "text-green-800"
+                        : p.GhiChuTraLai
+                          ? "text-red-700"
+                          : "text-amber-800"
+                    }`}
+                  >
+                    {p.GhiChuTraLai ? `Bị trả lại: ${p.GhiChuTraLai}` : p.TrangThai}
+                  </div>
+                )}
+              </button>
+            );
+          })}
+          {hvLoc.length === 0 && (
+            <div className="rounded-lg border border-dashed border-slate-400 p-4 text-center text-base text-slate-800">
+              Không còn học viên nào khớp bộ lọc.
+            </div>
+          )}
+        </div>
+      </aside>
+
+      {/* Cột phải: Phiếu chấm 7 động tác */}
+      <section className="space-y-4 rounded-xl border-2 border-slate-300 bg-white p-5">
+        {!hvHienTai ? (
+          <div className="py-12 text-center text-lg font-semibold text-slate-800">
+            Chọn một học viên bên trái để bắt đầu chấm điểm.
+          </div>
+        ) : (
+          <>
+            {/* Đầu phiếu: ảnh thẻ + họ tên + mã HV + đơn vị cỡ chữ lớn */}
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-slate-200 pb-4">
+              <div className="flex items-center gap-4">
+                {hvHienTai.anhThe ? (
+                  <img
+                    src={hvHienTai.anhThe}
+                    alt={hvHienTai.hoTenChe}
+                    className="h-20 w-16 rounded-lg border-2 border-slate-400 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-20 w-16 items-center justify-center rounded-lg border-2 border-slate-400 bg-slate-200 text-lg font-bold text-slate-800">
+                    {hvHienTai.maHV.slice(-2)}
+                  </div>
+                )}
+                <div>
+                  <div className="text-2xl font-bold text-slate-950">{hvHienTai.hoTenChe}</div>
+                  <div className="mt-1 flex flex-wrap items-center gap-3 text-lg font-semibold text-slate-900">
+                    <span className="font-mono text-blue-900">{hvHienTai.maHV}</span>
+                    <span>·</span>
+                    <span>Đơn vị: {hvHienTai.maDV}</span>
+                    {diemTB !== null && (
+                      <>
+                        <span>·</span>
+                        <span className="rounded-md bg-blue-100 px-2.5 py-0.5 text-blue-950">
+                          ĐTB tạm tính: {diemTB}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={daKhoa}
+                onClick={() => {
+                  setLyDoVang(phieuHienTai?.LyDoVang ?? "");
+                  setMoVang(true);
+                }}
+                className="min-h-[48px] rounded-lg border-2 border-amber-700 bg-amber-50 px-4 text-base font-bold text-amber-950 hover:bg-amber-100 disabled:opacity-50"
+              >
+                Vắng có lý do
+              </button>
+            </div>
+
+            {phieuHienTai?.GhiChuTraLai && (
+              <div className="rounded-lg border-2 border-red-600 bg-red-50 px-4 py-3 text-base font-semibold text-red-900">
+                Tổ trưởng trả lại: {phieuHienTai.GhiChuTraLai}
+              </div>
+            )}
+            {daKhoa && (
+              <div className="rounded-lg border-2 border-green-700 bg-green-50 px-4 py-3 text-base font-semibold text-green-900">
+                Phiếu đã khoá ({phieuHienTai?.TrangThai}) — không thể chỉnh sửa.
+              </div>
+            )}
+            {canhBao && (
+              <div role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 px-4 py-3 text-base font-semibold text-red-900">
+                {canhBao}
+              </div>
+            )}
+            {thongBao && (
+              <div className="rounded-lg border-2 border-green-700 bg-green-50 px-4 py-3 text-base font-semibold text-green-900">
+                {thongBao}
+              </div>
+            )}
+
+            {/* 7 dòng động tác */}
+            <div className="space-y-4">
+              {goi.dongTac.map((dt) => {
+                const diem = diemMap[dt.maDT];
+                const dsLoi = loiTheoDT.get(dt.maDT) ?? [];
+                const nutDiem = Array.from({ length: Math.floor(dt.diemToiDa) + 1 }, (_, i) => Math.floor(dt.diemToiDa) - i);
+                return (
+                  <div key={dt.maDT} className="rounded-xl border-2 border-slate-300 bg-slate-50 p-4">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <div className="text-lg font-bold text-slate-950">
+                        {dt.thuTu}. {dt.tenDT}
+                      </div>
+                      <div className="text-base font-semibold text-slate-800">Khẩu lệnh: {dt.khauLenh}</div>
+                    </div>
+
+                    {/* Hàng nút chọn nhanh điểm >= 48px + ô điểm lẻ */}
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      {nutDiem.map((v) => {
+                        const chon = diem === v;
+                        return (
+                          <button
+                            key={v}
+                            type="button"
+                            disabled={daKhoa}
+                            onClick={() => datDiem(dt.maDT, v, dt.diemToiDa)}
+                            className={`min-h-[48px] min-w-[48px] rounded-lg border-2 text-lg font-bold transition-colors ${
+                              chon
+                                ? "border-blue-900 bg-blue-800 text-white"
+                                : "border-slate-400 bg-white text-slate-950 hover:bg-slate-100"
+                            } disabled:opacity-60`}
+                          >
+                            {v}
+                          </button>
+                        );
+                      })}
+
+                      <input
+                        type="number"
+                        step="0.5"
+                        min={0}
+                        max={dt.diemToiDa}
+                        disabled={daKhoa}
+                        aria-label={`Điểm lẻ ${dt.tenDT}`}
+                        value={diem ?? ""}
+                        onChange={(e) => {
+                          if (e.target.value === "") {
+                            setDiemMap((prev) => ({ ...prev, [dt.maDT]: undefined }));
+                            return;
+                          }
+                          const n = Number(e.target.value);
+                          if (n > dt.diemToiDa || n < 0) {
+                            setCanhBao(`Điểm động tác ${dt.thuTu} không được vượt quá 0..${dt.diemToiDa}`);
+                            return;
+                          }
+                          datDiem(dt.maDT, n, dt.diemToiDa);
+                        }}
+                        placeholder="Lẻ"
+                        className="min-h-[48px] w-24 rounded-lg border-2 border-slate-500 bg-white px-3 text-center text-lg font-bold text-slate-950"
+                      />
+
+                      <select
+                        aria-label={`Lỗi chính ${dt.tenDT}`}
+                        disabled={daKhoa}
+                        value={loiMap[dt.maDT] ?? ""}
+                        onChange={(e) => setLoiMap((prev) => ({ ...prev, [dt.maDT]: e.target.value }))}
+                        className="min-h-[48px] min-w-[200px] flex-1 rounded-lg border-2 border-slate-400 bg-white px-3 text-base text-slate-950"
+                      >
+                        <option value="">-- Không lỗi --</option>
+                        {dsLoi.map((l) => (
+                          <option key={l.maLoi} value={l.maLoi}>
+                            {l.tenLoi}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Chụp ảnh phiếu giấy */}
+            <div className="rounded-xl border-2 border-slate-300 bg-slate-50 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-lg font-bold text-slate-950">Ảnh chụp phiếu chấm giấy có chữ ký</div>
+                  <div className="text-base text-slate-800">
+                    Ảnh tự động nén ~1600px JPEG 0.8 và băm SHA-256 trước khi lưu.
+                  </div>
+                </div>
+                <label
+                  className={`inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-lg border-2 border-slate-800 bg-white px-5 text-base font-bold text-slate-950 hover:bg-slate-100 ${
+                    daKhoa ? "pointer-events-none opacity-50" : ""
+                  }`}
+                >
+                  <span>{dangNenAnh ? "Đang nén & băm..." : anh ? "Chụp lại ảnh phiếu" : "Chụp ảnh phiếu giấy"}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    disabled={daKhoa || dangNenAnh}
+                    onChange={(e) => void xuLyChupAnh(e)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {anh && (
+                <div className="mt-3 flex flex-wrap items-center gap-4 rounded-lg border border-slate-300 bg-white p-3">
+                  <img
+                    src={anh.dataUrl}
+                    alt="Ảnh phiếu chấm giấy"
+                    className="h-24 w-24 rounded border border-slate-300 object-cover"
+                  />
+                  <div className="text-base text-slate-900">
+                    <div className="font-bold">{anh.tenTep}</div>
+                    <div className="font-mono text-sm">SHA-256: {anh.maBamTep.slice(0, 20)}...</div>
+                    <div className="text-sm text-slate-700">Dung lượng sau nén: ~{Math.round(anh.kichThuoc / 1024)} KB</div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Thanh lưu phiếu */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-slate-200 pt-4">
+              <div className="text-base font-semibold text-red-800">
+                {dongTacThieu.length > 0
+                  ? `Còn thiếu: ${dongTacThieu.map((d) => `Động tác ${d.thuTu}`).join(", ")}`
+                  : "Đã nhập đủ 7 động tác."}
+              </div>
+              <button
+                type="button"
+                disabled={daKhoa || dangLuu || dongTacThieu.length > 0}
+                onClick={() => void luuPhieu()}
+                className="min-h-[52px] rounded-lg bg-blue-800 px-8 text-lg font-bold text-white hover:bg-blue-900 disabled:bg-slate-400"
+              >
+                {dangLuu ? "Đang lưu..." : "Lưu phiếu"}
+              </button>
+            </div>
+
+            <p className="text-right text-sm font-medium text-slate-700">
+              AI chấm: hướng phát triển, chưa tích hợp
+            </p>
+          </>
+        )}
+      </section>
+
+      {/* Hộp thoại Vắng có lý do */}
+      {moVang && hvHienTai && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+            <h3 className="text-xl font-bold text-slate-950">Ghi nhận vắng có lý do</h3>
+            <p className="mt-1 text-base text-slate-800">
+              {hvHienTai.maHV} · {hvHienTai.hoTenChe}
+            </p>
+            <textarea
+              rows={3}
+              value={lyDoVang}
+              onChange={(e) => setLyDoVang(e.target.value)}
+              placeholder="Nhập lý do vắng (ốm, công tác, nằm viện...)"
+              className="mt-3 w-full rounded-lg border-2 border-slate-400 p-3 text-base text-slate-950"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setMoVang(false)}
+                className="min-h-[48px] rounded-lg border-2 border-slate-400 bg-white px-4 text-base font-semibold text-slate-900"
+              >
+                Huỷ
+              </button>
+              <button
+                type="button"
+                onClick={() => void luuVangCoLyDo()}
+                className="min-h-[48px] rounded-lg bg-blue-800 px-5 text-base font-bold text-white"
+              >
+                Lưu vắng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,11 +1,230 @@
-/** Chế độ Bàn chấm (Dũng: BC-0 đến BC-3, PWA + Dexie). Khung tạm. */
+/**
+ * Chế độ Bàn chấm PWA ngoại tuyến (BC-0 Mở bàn, BC-1 Chấm điểm, BC-2 Xác nhận, BC-3 Đồng bộ).
+ * - Không có thanh bên. Thanh trên cố định: Mã bàn · Tên giám khảo · đèn trạng thái mạng · số phiếu chờ gửi.
+ * - 3 thẻ lớn: Chấm điểm · Xác nhận (n) · Đồng bộ (n chờ) — 2 thẻ sau chỉ hiện với tài khoản Tổ trưởng.
+ * - Heartbeat 60 giây gửi POST /api/desk/heartbeat khi trực tuyến.
+ * - Gọi navigator.storage.persist() để giữ bền vững dữ liệu IndexedDB.
+ */
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import Bc0MoBan from "./Bc0MoBan";
+import Bc1ChamDiem from "./Bc1ChamDiem";
+import Bc2XacNhan from "./Bc2XacNhan";
+import Bc3DongBo from "./Bc3DongBo";
+import { deskDb, type GoiDanhMucRecord, type PhieuChamRecord } from "./db";
+import { yeuCauLuuTruBenVung } from "./imageUtils";
+import type { GiamKhaoGoi } from "./types";
+
+type TabBanCham = "cham-diem" | "xac-nhan" | "dong-bo";
+
 export default function DeskApp() {
+  const [goi, setGoi] = useState<GoiDanhMucRecord | null>(null);
+  const [giamKhao, setGiamKhao] = useState<GiamKhaoGoi | null>(null);
+  const [tab, setTab] = useState<TabBanCham>("cham-diem");
+  const [online, setOnline] = useState<boolean>(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
+  const [phieuList, setPhieuList] = useState<PhieuChamRecord[]>([]);
+  const [dangKhoiTao, setDangKhoiTao] = useState(true);
+
+  const taiPhieu = useCallback(async (soKH?: string) => {
+    const list = soKH
+      ? await deskDb.PHIEUCHAM.where("SoKH").equals(soKH).toArray()
+      : await deskDb.PHIEUCHAM.toArray();
+    setPhieuList(list);
+  }, []);
+
+  useEffect(() => {
+    void yeuCauLuuTruBenVung();
+    if (typeof indexedDB === "undefined") {
+      setDangKhoiTao(false);
+      return;
+    }
+    deskDb.GOI_DANHMUC.orderBy("napLuc")
+      .reverse()
+      .first()
+      .then((g) => {
+        if (g) {
+          setGoi(g);
+          return taiPhieu(g.soKH);
+        }
+        return undefined;
+      })
+      .catch(() => undefined)
+      .finally(() => setDangKhoiTao(false));
+  }, [taiPhieu]);
+
+  useEffect(() => {
+    const onOnline = () => setOnline(true);
+    const onOffline = () => setOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
+
+  const soChoXacNhan = useMemo(
+    () => phieuList.filter((p) => p.TrangThai === "Chưa xác nhận").length,
+    [phieuList],
+  );
+  const soChoDongBo = useMemo(
+    () => phieuList.filter((p) => p.TrangThai === "Đã xác nhận" && p.DaDongBo === 0).length,
+    [phieuList],
+  );
+
+  // Heartbeat 60 giây khi đã mở bàn và trực tuyến
+  useEffect(() => {
+    if (!goi || !giamKhao || !online) return;
+    const guiHeartbeat = () => {
+      void fetch("/api/desk/heartbeat", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          maBan: goi.maBan,
+          trangThai: "Trực tuyến",
+          soLuotChoDongBo: soChoDongBo,
+        }),
+      }).catch(() => undefined);
+    };
+    guiHeartbeat();
+    const timer = window.setInterval(guiHeartbeat, 60_000);
+    return () => window.clearInterval(timer);
+  }, [goi, giamKhao, online, soChoDongBo]);
+
   return (
-    <div className="flex h-full items-center justify-center p-6">
-      <div className="max-w-md rounded-lg bg-white p-6 shadow">
-        <h1 className="text-xl font-semibold">Chế độ Bàn chấm</h1>
-        <p className="mt-2 text-slate-700">Đang xây dựng (PR-04, PR-05).</p>
-      </div>
+    <div className="min-h-screen bg-slate-100 text-slate-950">
+      {/* Thanh trên cố định */}
+      <header className="sticky top-0 z-30 border-b-2 border-slate-300 bg-white px-4 py-3 shadow-sm">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 text-base font-bold">
+            <span className="rounded-md bg-blue-800 px-3 py-1 text-white">
+              {goi ? `${goi.maBan} · ${goi.soKH}` : "Chế độ Bàn chấm"}
+            </span>
+            {giamKhao && (
+              <span className="text-slate-950">
+                {giamKhao.hoTen} ({giamKhao.laToTruong ? "Tổ trưởng" : "Giám khảo"})
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-base font-semibold">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold ${
+                online ? "bg-green-100 text-green-900" : "bg-slate-200 text-slate-900"
+              }`}
+            >
+              <span className={`h-2.5 w-2.5 rounded-full ${online ? "bg-green-600" : "bg-slate-600"}`} />
+              {online ? "Trực tuyến" : "Ngoại tuyến"}
+            </span>
+            {goi && (
+              <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-bold text-amber-950">
+                Chờ gửi: {soChoDongBo}
+              </span>
+            )}
+            {giamKhao && (
+              <button
+                type="button"
+                onClick={() => {
+                  setGiamKhao(null);
+                  setTab("cham-diem");
+                }}
+                className="min-h-[40px] rounded-lg border-2 border-slate-400 bg-white px-3 text-sm font-bold text-slate-900 hover:bg-slate-100"
+              >
+                Đổi giám khảo
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Nội dung chính */}
+      {dangKhoiTao ? (
+        <div className="flex min-h-[60vh] items-center justify-center text-lg font-semibold text-slate-900">
+          Đang tải dữ liệu bàn chấm...
+        </div>
+      ) : !goi || !giamKhao ? (
+        <Bc0MoBan
+          goiHienTai={goi}
+          onNapGoi={(g) => {
+            setGoi(g);
+            void taiPhieu(g.soKH);
+          }}
+          onDangNhapThanhCong={(gk) => {
+            setGiamKhao(gk);
+            setTab("cham-diem");
+          }}
+        />
+      ) : (
+        <main className="mx-auto max-w-7xl space-y-4 p-4">
+          {/* 3 thẻ lớn điều hướng (Xác nhận & Đồng bộ chỉ hiện với Tổ trưởng) */}
+          <nav aria-label="Chức năng bàn chấm" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <button
+              type="button"
+              onClick={() => setTab("cham-diem")}
+              className={`min-h-[56px] rounded-xl border-2 px-5 text-lg font-bold transition-colors ${
+                tab === "cham-diem"
+                  ? "border-blue-900 bg-blue-800 text-white"
+                  : "border-slate-400 bg-white text-slate-950 hover:bg-slate-50"
+              }`}
+            >
+              Chấm điểm
+            </button>
+
+            {giamKhao.laToTruong && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setTab("xac-nhan")}
+                  className={`min-h-[56px] rounded-xl border-2 px-5 text-lg font-bold transition-colors ${
+                    tab === "xac-nhan"
+                      ? "border-blue-900 bg-blue-800 text-white"
+                      : "border-slate-400 bg-white text-slate-950 hover:bg-slate-50"
+                  }`}
+                >
+                  Xác nhận ({soChoXacNhan})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab("dong-bo")}
+                  className={`min-h-[56px] rounded-xl border-2 px-5 text-lg font-bold transition-colors ${
+                    tab === "dong-bo"
+                      ? "border-blue-900 bg-blue-800 text-white"
+                      : "border-slate-400 bg-white text-slate-950 hover:bg-slate-50"
+                  }`}
+                >
+                  Đồng bộ ({soChoDongBo} chờ)
+                </button>
+              </>
+            )}
+          </nav>
+
+          {tab === "cham-diem" && (
+            <Bc1ChamDiem
+              goi={goi}
+              giamKhao={giamKhao}
+              phieuList={phieuList}
+              onCapNhat={() => taiPhieu(goi.soKH)}
+            />
+          )}
+          {tab === "xac-nhan" && giamKhao.laToTruong && (
+            <Bc2XacNhan
+              goi={goi}
+              toTruong={giamKhao}
+              phieuList={phieuList}
+              onCapNhat={() => taiPhieu(goi.soKH)}
+            />
+          )}
+          {tab === "dong-bo" && giamKhao.laToTruong && (
+            <Bc3DongBo
+              goi={goi}
+              online={online}
+              phieuList={phieuList}
+              onCapNhat={() => taiPhieu(goi.soKH)}
+            />
+          )}
+        </main>
+      )}
     </div>
   );
 }
