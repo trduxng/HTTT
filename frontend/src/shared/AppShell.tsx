@@ -88,8 +88,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       {coThanhBen && (
         <aside className="khong-in hidden w-60 shrink-0 flex-col bg-slate-900 text-slate-200 md:flex">
           <div className="border-b border-slate-800 px-5 py-4">
-            <div className="text-sm font-semibold text-white">HTTT Điều lệnh</div>
-            <div className="text-xs text-slate-400">Máy chủ tiểu đoàn · Nhóm 24</div>
+            <div className="text-sm font-semibold leading-snug text-white">Hệ thống Quản lý kiểm tra Điều lệnh cấp Tiểu đoàn</div>
+            <div className="text-xs text-slate-400">Máy chủ tiểu đoàn</div>
           </div>
           <nav className="flex-1 space-y-0.5 p-3">
             {me?.menu.map((m) => (
@@ -119,7 +119,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 ))}
               </nav>
             ) : (
-              <span className="font-semibold text-slate-900">HTTT Điều lệnh · Tiểu đoàn 1</span>
+              <span className="font-semibold text-slate-900">Hệ thống Quản lý kiểm tra Điều lệnh cấp Tiểu đoàn</span>
             )}
           </div>
           <MenuNguoiDung />
