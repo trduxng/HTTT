@@ -34,7 +34,7 @@ describe("Tổng quan", () => {
     expect(b.viecTiepTheo.nhan).toBe("Chốt danh sách c4, c6");
     expect(b.chiSo.quanSo).toBe(450);
     expect(b.chiSo.daCham).toBe(160);
-    expect(b.chiSo.banTrucTuyen).toBe(3);
+    expect(b.chiSo.tongBan).toBe(4); // trực tuyến tính theo tín hiệu 3 phút gần nhất, như màn Giám sát
     expect(b.tienDo).toHaveLength(6);
     const noiDung = b.viecCho.map((v: { noiDung: string }) => v.noiDung).join("\n");
     expect(noiDung).toMatch(/c4 sai lệch/);

@@ -211,6 +211,7 @@ export default function DotKiemTra() {
         tieuDe="Đợt kiểm tra"
         moTa="Lập kế hoạch kiểm tra điều lệnh và phân công 4 bàn chấm"
         maBaoCao="MB01 rút gọn"
+        chiXem={!duocSua}
         phu={
           <Button type="button" onClick={() => window.print()} className="print:hidden">
             In MB01

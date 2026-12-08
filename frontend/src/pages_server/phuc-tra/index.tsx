@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api, LoiApi } from "../../shared/api";
+import { useAuth } from "../../shared/auth";
 import { Button, Card, DataTable, Dialog, EmptyState, O, PageHeader, StatusBadge, kieuInput, type Cot, type MauTrangThai } from "../../shared/ui";
 
 type ChiTietDon = {
@@ -29,6 +30,7 @@ type DonPhucTra = {
   lyDoKhongXet: string | null;
   maCBLan1: string | null;
   tenCBLan1: string | null;
+  maMC: string | null;
   phieuTraLoi: null | {
     soPTL: string;
     ngayLap: string;
@@ -41,10 +43,22 @@ type DonPhucTra = {
 
 type GK = { maCB: string; hoTen: string };
 
+type TrangThaiAnhMC =
+  | { loai: "khong-co" }
+  | { loai: "dang-tai" }
+  | { loai: "ok"; url: string; maBam: string | null }
+  | { loai: "th3"; thongBao: string }
+  | { loai: "loi"; thongBao: string };
+
 const mauTT = (tt: string): MauTrangThai =>
   tt === "Đã xử lý" ? "xanh" : tt === "Chờ phúc tra" ? "vang" : "xam";
 
 export default function XetDonPhucTra() {
+  const { co } = useAuth();
+  // Trợ lý xét đơn, phân công, lập MB05; giám khảo được giao chỉ chấm lại đơn của mình; các cấp khác chỉ xem.
+  const duocXet = co("PHUCTRA.XET");
+  const duocChamLai = co("PHUCTRA.CHAMLAI");
+  const chiXem = !duocXet && !duocChamLai;
   const [dsDon, setDsDon] = useState<DonPhucTra[]>([]);
   const [dsGK, setDsGK] = useState<GK[]>([]);
   const [locTT, setLocTT] = useState("");
@@ -56,6 +70,7 @@ export default function XetDonPhucTra() {
   const [gkChon, setGkChon] = useState("");
   const [diemMoiMap, setDiemMoiMap] = useState<Record<string, string>>({});
   const [dangLuu, setDangLuu] = useState(false);
+  const [anhMC, setAnhMC] = useState<TrangThaiAnhMC>({ loai: "khong-co" });
 
   const tai = useCallback(async () => {
     setDangTai(true);
@@ -75,6 +90,41 @@ export default function XetDonPhucTra() {
   useEffect(() => {
     void tai();
   }, [tai]);
+
+  useEffect(() => {
+    if (!donChon?.maMC) {
+      setAnhMC({ loai: "khong-co" });
+      return;
+    }
+    let huy = false;
+    let objectUrl: string | null = null;
+    setAnhMC({ loai: "dang-tai" });
+    fetch(`/api/minhchung/${encodeURIComponent(donChon.maMC)}`, { credentials: "same-origin" })
+      .then(async (res) => {
+        if (huy) return;
+        if (res.status === 409) {
+          const b = (await res.json().catch(() => ({}))) as { thongBao?: string };
+          setAnhMC({ loai: "th3", thongBao: b.thongBao ?? "Cảnh báo TH3: Tệp ảnh minh chứng không khớp mã băm SHA-256" });
+          return;
+        }
+        if (!res.ok) {
+          const b = (await res.json().catch(() => ({}))) as { thongBao?: string };
+          setAnhMC({ loai: "loi", thongBao: b.thongBao ?? `Không tải được ảnh minh chứng (${res.status})` });
+          return;
+        }
+        const blob = await res.blob();
+        if (huy) return;
+        objectUrl = URL.createObjectURL(blob);
+        setAnhMC({ loai: "ok", url: objectUrl, maBam: res.headers.get("X-Ma-Bam-Tep") });
+      })
+      .catch(() => {
+        if (!huy) setAnhMC({ loai: "loi", thongBao: "Không kết nối được máy chủ để tải ảnh minh chứng" });
+      });
+    return () => {
+      huy = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [donChon]);
 
   const moChiTiet = (d: DonPhucTra) => {
     setDonChon(d);
@@ -161,7 +211,7 @@ export default function XetDonPhucTra() {
       tieuDe: "Thao tác",
       o: (r) => (
         <Button type="button" className="px-3 py-1 text-xs" onClick={() => moChiTiet(r)}>
-          {r.trangThai === "Chờ phúc tra" ? "Xét & chấm lại" : "Xem"}
+          {r.trangThai === "Chờ phúc tra" && !chiXem ? (duocXet ? "Xét & chấm lại" : "Chấm lại") : "Xem"}
         </Button>
       ),
       canPhai: true,
@@ -171,9 +221,16 @@ export default function XetDonPhucTra() {
   return (
     <div className="space-y-4">
       <PageHeader
-        tieuDe="Xét đơn phúc tra"
-        moTa="Tiếp nhận đơn phúc tra theo quy tắc R1–R4, phân công giám khảo khác lần 1 và lập phiếu trả lời MB05"
+        tieuDe="Phúc tra"
+        moTa={
+          duocXet
+            ? "Tiếp nhận đơn phúc tra theo quy tắc R1–R4, phân công giám khảo khác lần 1 và lập phiếu trả lời MB05"
+            : duocChamLai
+              ? "Các đơn phúc tra được giao cho bạn chấm lại"
+              : "Theo dõi đơn phúc tra và phiếu trả lời MB05"
+        }
         maBaoCao="MH02 · MB05"
+        chiXem={chiXem}
         phu={
           <select
             aria-label="Lọc trạng thái đơn"
@@ -220,11 +277,18 @@ export default function XetDonPhucTra() {
               <Button type="button" disabled={dangLuu} onClick={() => setDonChon(null)}>
                 Đóng
               </Button>
-              {donChon.trangThai === "Chờ phúc tra" && (
+              {donChon.phieuTraLoi && (
+                <Button type="button" onClick={() => window.print()}>
+                  In MB05
+                </Button>
+              )}
+              {donChon.trangThai === "Chờ phúc tra" && !chiXem && (
                 <>
-                  <Button type="button" disabled={dangLuu || !gkChon} onClick={() => void phanCong()}>
-                    Phân công GK
-                  </Button>
+                  {duocXet && (
+                    <Button type="button" disabled={dangLuu || !gkChon} onClick={() => void phanCong()}>
+                      Phân công GK
+                    </Button>
+                  )}
                   <Button type="button" bien="chinh" disabled={dangLuu} onClick={() => void luuChamLai()}>
                     {dangLuu ? "Đang lưu..." : "Lưu chấm lại & lập MB05"}
                   </Button>
@@ -244,9 +308,33 @@ export default function XetDonPhucTra() {
                 Giám khảo chấm lần 1: <strong>{donChon.tenCBLan1 ?? "–"}</strong> ({donChon.maCBLan1 ?? "–"})
               </div>
               {donChon.lyDoKhongXet && <div className="mt-1 text-red-700">Lý do không xem xét: {donChon.lyDoKhongXet}</div>}
+              {donChon.phieuTraLoi && (
+                <div className="mt-1 text-blue-900">
+                  Phiếu trả lời MB05: <strong>{donChon.phieuTraLoi.soPTL}</strong> · Kết luận:{" "}
+                  <strong>{donChon.phieuTraLoi.ketLuan}</strong>
+                </div>
+              )}
             </div>
 
-            {donChon.trangThai === "Chờ phúc tra" && (
+            <div className="rounded border border-slate-200 bg-slate-50 p-3 text-xs">
+              <div className="mb-2 font-semibold text-slate-800">Ảnh minh chứng phiếu chấm lần 1</div>
+              {anhMC.loai === "khong-co" && <p className="text-slate-500">Chưa có ảnh minh chứng gắn với phiếu chấm lần 1.</p>}
+              {anhMC.loai === "dang-tai" && <p className="text-slate-600">Đang kiểm tra mã băm SHA-256 và tải ảnh...</p>}
+              {anhMC.loai === "th3" && (
+                <div role="alert" className="rounded border border-red-400 bg-red-50 p-2 font-semibold text-red-800">
+                  {anhMC.thongBao}
+                </div>
+              )}
+              {anhMC.loai === "loi" && <p className="text-amber-800">{anhMC.thongBao}</p>}
+              {anhMC.loai === "ok" && (
+                <div className="space-y-1">
+                  <img src={anhMC.url} alt="Ảnh phiếu chấm lần 1" className="max-h-56 rounded border border-slate-300 object-contain" />
+                  {anhMC.maBam && <div className="font-mono text-[11px] text-slate-600">SHA-256: {anhMC.maBam}</div>}
+                </div>
+              )}
+            </div>
+
+            {donChon.trangThai === "Chờ phúc tra" && duocXet && (
               <O nhan="Giám khảo chấm lại (khác giám khảo lần 1)">
                 <select value={gkChon} onChange={(e) => setGkChon(e.target.value)} className={kieuInput}>
                   <option value="">-- Chọn giám khảo --</option>
@@ -271,7 +359,7 @@ export default function XetDonPhucTra() {
                     <span className="text-slate-600">Điểm cũ: {ct.diemCu ?? "–"}</span>
                   </div>
                   <div className="mt-1 text-slate-600">Lý do: {ct.lyDoDeNghi}</div>
-                  {donChon.trangThai === "Chờ phúc tra" ? (
+                  {donChon.trangThai === "Chờ phúc tra" && !chiXem ? (
                     <div className="mt-2 flex items-center gap-2">
                       <span>Điểm chấm lại:</span>
                       <input

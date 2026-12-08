@@ -3,6 +3,7 @@
  * - Không có thanh bên. Thanh trên cố định: Mã bàn · Tên giám khảo · đèn trạng thái mạng · số phiếu chờ gửi.
  * - 3 thẻ lớn: Chấm điểm · Xác nhận (n) · Đồng bộ (n chờ) — 2 thẻ sau chỉ hiện với tài khoản Tổ trưởng.
  * - Heartbeat 60 giây gửi POST /api/desk/heartbeat khi trực tuyến.
+ * - Có mạng trở lại thì tự gửi lô phiếu đã xác nhận còn chờ (thử lại mỗi 30 giây).
  * - Gọi navigator.storage.persist() để giữ bền vững dữ liệu IndexedDB.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -14,6 +15,8 @@ import Bc3DongBo from "./Bc3DongBo";
 import { deskDb, type GoiDanhMucRecord, type PhieuChamRecord } from "./db";
 import { yeuCauLuuTruBenVung } from "./imageUtils";
 import type { GiamKhaoGoi } from "./types";
+import { hmacSha256Hex, noiDungTinHieu } from "./cryptoUtils";
+import { tuGuiPhieuCho } from "./dongBo";
 
 type TabBanCham = "cham-diem" | "xac-nhan" | "dong-bo";
 
@@ -68,27 +71,62 @@ export default function DeskApp() {
     [phieuList],
   );
   const soChoDongBo = useMemo(
-    () => phieuList.filter((p) => p.TrangThai === "Đã xác nhận" && p.DaDongBo === 0).length,
+    () =>
+      phieuList.filter(
+        (p) => (p.TrangThai === "Đã xác nhận" || p.TrangThai === "Vắng có lý do") && p.DaDongBo === 0,
+      ).length,
     [phieuList],
   );
+
+  // Tự gửi lô khi có mạng trở lại (và thử lại mỗi 30 giây khi còn phiếu đã xác nhận chờ gửi).
+  const [thongBaoTuGui, setThongBaoTuGui] = useState<string | null>(null);
+  useEffect(() => {
+    if (!goi || !online || soChoDongBo === 0) return;
+    let huy = false;
+    const thuGui = async () => {
+      try {
+        const kq = await tuGuiPhieuCho(goi);
+        if (kq && !huy) {
+          setThongBaoTuGui(
+            `Đã tự gửi lô khi có mạng: nhận ${kq.nhan?.length ?? 0}, xung đột ${kq.xungDot?.length ?? 0}, từ chối ${kq.tuChoi?.length ?? 0}.`,
+          );
+        }
+      } catch {
+        /* Giữ hàng đợi, lần sau thử lại. */
+      } finally {
+        if (!huy) await taiPhieu(goi.soKH);
+      }
+    };
+    void thuGui();
+    const timer = window.setInterval(() => void thuGui(), 30_000);
+    return () => {
+      huy = true;
+      window.clearInterval(timer);
+    };
+  }, [goi, online, soChoDongBo, taiPhieu]);
+
+  useEffect(() => {
+    if (!thongBaoTuGui) return;
+    const t = window.setTimeout(() => setThongBaoTuGui(null), 8000);
+    return () => window.clearTimeout(t);
+  }, [thongBaoTuGui]);
 
   // Heartbeat 60 giây khi đã mở bàn và trực tuyến
   useEffect(() => {
     if (!goi || !giamKhao || !online) return;
-    const guiHeartbeat = () => {
-      void fetch("/api/desk/heartbeat", {
+    const guiHeartbeat = async () => {
+      if (!goi.khoaKy) return; // Gói cũ chưa có khoá ký: máy chủ sẽ từ chối, cần xuất lại gói.
+      const b = { maBan: goi.maBan, trangThai: "Trực tuyến", soLuotChoDongBo: soChoDongBo, thoiDiem: new Date().toISOString() };
+      const chuKy = await hmacSha256Hex(goi.khoaKy, noiDungTinHieu(b));
+      await fetch("/api/desk/heartbeat", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          maBan: goi.maBan,
-          trangThai: "Trực tuyến",
-          soLuotChoDongBo: soChoDongBo,
-        }),
+        body: JSON.stringify({ ...b, chuKy }),
       }).catch(() => undefined);
     };
-    guiHeartbeat();
-    const timer = window.setInterval(guiHeartbeat, 60_000);
+    void guiHeartbeat().catch(() => undefined);
+    const timer = window.setInterval(() => void guiHeartbeat().catch(() => undefined), 60_000);
     return () => window.clearInterval(timer);
   }, [goi, giamKhao, online, soChoDongBo]);
 
@@ -157,6 +195,11 @@ export default function DeskApp() {
         />
       ) : (
         <main className="mx-auto max-w-7xl space-y-4 p-4">
+          {thongBaoTuGui && (
+            <div role="status" className="rounded-lg border-2 border-green-700 bg-green-50 px-4 py-3 text-base font-semibold text-green-900">
+              {thongBaoTuGui}
+            </div>
+          )}
           {/* 3 thẻ lớn điều hướng (Xác nhận & Đồng bộ chỉ hiện với Tổ trưởng) */}
           <nav aria-label="Chức năng bàn chấm" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <button

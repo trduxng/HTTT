@@ -10,6 +10,7 @@ import { applyScope, type NguoiDungPhien } from "../../core/auth.js";
 import { maKiemTraKetQua } from "../../core/crypto.js";
 import type { Db } from "../../core/db.js";
 import { ApiError, duLieuSai, khongTimThay } from "../../core/errors.js";
+import { banCuaDot } from "../m03_plan/service.js";
 import { danhSachDot, dotMacDinh } from "../tong_quan/service.js";
 
 export type DongTacRef = {
@@ -303,6 +304,28 @@ function timXepLoai(
   return dsXepLoai[dsXepLoai.length - 1]?.MaXL ?? "XL04";
 }
 
+/** Số phiếu chưa về máy chủ của đợt (xem tinhKetQuaDot). */
+export function demChoDongBo(db: Db, soKH: string): number {
+  const chuaDB = (db.prepare("SELECT COUNT(*) n FROM PHIEUCHAM WHERE SoKH = ? AND DaDongBo = 0").get(soKH) as { n: number }).n;
+  const dot = db.prepare("SELECT TuNgay, DenNgay FROM KEHOACH WHERE SoKH = ?").get(soKH) as { TuNgay: string; DenNgay: string } | undefined;
+  const hom = todayIso();
+  if (!dot || hom < dot.TuNgay || hom > dot.DenNgay) return chuaDB;
+  // Chỉ xét các bàn được phân công cho đợt này (có giám khảo, hoặc đã có phiếu của đợt),
+  // và chỉ lấy tín hiệu gửi từ ngày bắt đầu đợt: bàn của đợt khác hoặc tín hiệu cũ không chặn việc tính điểm.
+  const dsBan = [...banCuaDot(db, soKH)];
+  if (dsBan.length === 0) return chuaDB;
+  const banCho = (db
+    .prepare(
+      `SELECT COALESCE(SUM(nk.SoLuotChoDongBo), 0) n
+         FROM NHATKY_BAN nk
+        WHERE nk.ThoiDiem = (SELECT MAX(x.ThoiDiem) FROM NHATKY_BAN x WHERE x.MaBan = nk.MaBan)
+          AND substr(nk.ThoiDiem, 1, 10) >= ?
+          AND nk.MaBan IN (${dsBan.map(() => "?").join(",")})`,
+    )
+    .get(dot.TuNgay, ...dsBan) as { n: number }).n;
+  return chuaDB + banCho;
+}
+
 export function tinhKetQuaDot(db: Db, nd: NguoiDungPhien, soKH: string) {
   const maKH = soKH.trim();
   if (!maKH) throw duLieuSai("Thiếu số kế hoạch đợt kiểm tra");
@@ -319,6 +342,13 @@ export function tinhKetQuaDot(db: Db, nd: NguoiDungPhien, soKH: string) {
       "CON_XUNG_DOT",
       `Còn ${soXungDot} phiếu xung đột chưa xử lý trong đợt ${maKH}, không thể tính điểm`,
     );
+  }
+
+  // Còn phiếu chưa về máy chủ: phiếu đánh dấu chưa đồng bộ, hoặc bàn báo còn lượt chờ gửi ở tín hiệu mới nhất
+  // (chỉ tính khi đợt đang diễn ra). Tính lúc này sẽ thiếu học viên.
+  const choDongBo = demChoDongBo(db, maKH);
+  if (choDongBo > 0) {
+    throw new ApiError(409, "CHO_DONG_BO", `Còn ${choDongBo} phiếu chờ bàn chấm gửi về máy chủ, chưa tính điểm được`);
   }
 
   const soDaDuyet = (

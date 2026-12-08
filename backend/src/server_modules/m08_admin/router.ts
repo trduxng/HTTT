@@ -11,7 +11,9 @@ import {
   danhSachSaoLuu,
   datLaiMatKhau,
   donMinhChungHetHan,
+  duongDanSaoLuuAnToan,
   moKhoaNguoiDung,
+  phucHoiSaoLuu,
   quetToanVen,
   taoNguoiDung,
   taoSaoLuu,
@@ -98,6 +100,25 @@ export function m08Admin(): Router {
   r.post("/quan-tri/sao-luu", ...guard, async (req, res, next) => {
     try {
       res.status(201).json(await taoSaoLuu(getDb(), req.nd!));
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  r.get("/quan-tri/sao-luu/:tenTep/tai", ...guard, (req, res, next) => {
+    try {
+      const tenTep = String(req.params.tenTep ?? "");
+      const full = duongDanSaoLuuAnToan(getDb(), tenTep);
+      res.download(full, tenTep);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  r.post("/quan-tri/sao-luu/:tenTep/phuc-hoi", ...guard, async (req, res, next) => {
+    try {
+      const tenTep = String(req.params.tenTep ?? "");
+      res.json(await phucHoiSaoLuu(getDb(), req.nd!, tenTep));
     } catch (e) {
       next(e);
     }

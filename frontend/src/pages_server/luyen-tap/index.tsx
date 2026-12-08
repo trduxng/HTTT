@@ -232,6 +232,7 @@ export default function LuyenTap() {
         tieuDe="Luyện tập điều lệnh"
         moTa="Đăng ký luyện tập bổ sung theo gợi ý ưu tiên QD3 (MB06) và nhận xét lỗi động tác (MB07)."
         maBaoCao="MB06 · MB07"
+        chiXem={!coDangKy && !coNhanXet}
         nutChinh={
           tab === "mb06" && coDangKy ? (
             <Button bien="chinh" disabled={dangLuu || hvChon.size === 0} onClick={() => void lapPhieuDangKy()}>

@@ -77,16 +77,19 @@ describe("PR-10 (HTTT_PHAM_VI=day-du): Phúc tra R1–R4 & cập nhật KETQUA q
       const hv = await dangNhap(pc.MaHV, MAT_KHAU_MAU.hocVien);
 
       // R1: Nộp sau HanPhucTra -> Không xem xét + tự sinh PHIEUTRALOI
+      // Ngày nộp lấy theo máy chủ: đặt hạn phúc tra của đợt về quá khứ để thử R1, rồi mở lại hạn.
+      db.prepare("UPDATE KEHOACH SET HanPhucTra = '2026-05-26' WHERE SoKH = ?").run(pc.SoKH);
       const quaHan = await hv.post("/api/phuc-tra/don").send({
         soKH: pc.SoKH,
-        ngayNop: "2099-12-31",
+        ngayNop: "2026-01-01",
         chiTiet: [{ maDT: "DT01", lyDoDeNghi: "Đề nghị xem lại điểm" }],
       });
       expect(quaHan.status).toBe(201);
       expect(quaHan.body.trangThai).toBe("Không xem xét");
       expect(quaHan.body.soPTL).toBeTruthy();
 
-      // Hợp lệ R1–R4 (nộp đúng hạn HanPhucTra) -> Chờ phúc tra
+      // Hợp lệ R1–R4 (nộp trong hạn) -> Chờ phúc tra
+      db.prepare("UPDATE KEHOACH SET HanPhucTra = '2099-12-31' WHERE SoKH = ?").run(pc.SoKH);
       const hopLe = await hv.post("/api/phuc-tra/don").send({
         soKH: pc.SoKH,
         ngayNop: pc.HanPhucTra,
@@ -118,6 +121,10 @@ describe("PR-10 (HTTT_PHAM_VI=day-du): Phúc tra R1–R4 & cập nhật KETQUA q
       // Giám khảo khác chấm lại -> điều chỉnh điểm -> KETQUA cập nhật hợp lệ qua trigger TH1
       const gkLogin = gkKhac === "CB102" ? "giamkhao02" : "giamkhao01";
       const gkAgent = await dangNhap(gkLogin, MAT_KHAU_MAU.giamKhao);
+      // Giám khảo khác (không được giao đơn này) không thấy và không chấm lại được.
+      const gkLa = await dangNhap(gkLogin === "giamkhao01" ? "giamkhao03" : "giamkhao01", MAT_KHAU_MAU.giamKhao);
+      expect((await gkLa.post(`/api/phuc-tra/${soDon}/cham-lai`).send({ chiTiet: [{ maDT: "DT01", diemMoi: 5 }] })).status).toBe(403);
+      expect(((await gkLa.get("/api/phuc-tra")).body.danhSach as Array<{ soDon: string }>).some((d) => d.soDon === soDon)).toBe(false);
       const diemMoi = ct1.Diem >= 9 ? 6 : 10;
       const chamLai = await gkAgent.post(`/api/phuc-tra/${soDon}/cham-lai`).send({
         chiTiet: [{ maDT: "DT01", diemMoi }],
@@ -167,7 +174,14 @@ describe("PR-12 (HTTT_PHAM_VI=day-du): Báo cáo MB08/MB09, DSS QD1–QD6 & ISR-
         (c) => c.trangThai === "Mới",
       );
       if (cbMoi) {
-        const xl = await troLy.post(`/api/dss/canh-bao/${cbMoi.maCanhBao}/xu-ly`).send({
+        // Trợ lý và Ban Giám đốc chỉ xem cảnh báo; Trưởng phòng ĐT ghi quyết định xử lý.
+        const nd = { quyetDinh: "x" };
+        expect((await troLy.post(`/api/dss/canh-bao/${cbMoi.maCanhBao}/xu-ly`).send(nd)).status).toBe(403);
+        const bgd = await dangNhap("bgd", MAT_KHAU_MAU.bgd);
+        expect((await bgd.post(`/api/dss/canh-bao/${cbMoi.maCanhBao}/xu-ly`).send(nd)).status).toBe(403);
+        expect((await bgd.post("/api/dss/doi-chung/lay-mau").send({ soKH: "KH2601" })).status).toBe(403);
+        const truongPhong = await dangNhap("truongphong_dt", MAT_KHAU_MAU.truongPhong);
+        const xl = await truongPhong.post(`/api/dss/canh-bao/${cbMoi.maCanhBao}/xu-ly`).send({
           quyetDinh: "Tăng cường 2 buổi luyện tập bổ sung trong tuần",
         });
         expect(xl.status).toBe(200);

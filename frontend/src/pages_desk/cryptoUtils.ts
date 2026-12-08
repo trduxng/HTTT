@@ -62,6 +62,18 @@ export async function sha256Hex(input: string | Uint8Array | ArrayBuffer): Promi
   return bytesToHex(new Uint8Array(digest));
 }
 
+/** HMAC-SHA256 (khoá dạng hex) trả hex: ký lô đồng bộ và tín hiệu bàn bằng khoá riêng của bàn (migration 018). */
+export async function hmacSha256Hex(khoaHex: string, duLieu: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", hexToBytes(khoaHex), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(duLieu));
+  return bytesToHex(new Uint8Array(sig));
+}
+
+/** Nội dung ký của tín hiệu bàn, khớp noiDungTinHieu ở backend/src/desk_modules/chu_ky.ts. */
+export function noiDungTinHieu(b: { maBan: string; trangThai?: string; soLuotChoDongBo?: number; thoiDiem: string }): string {
+  return canonicalJson({ maBan: b.maBan, trangThai: b.trangThai ?? null, soLuotChoDongBo: b.soLuotChoDongBo ?? null, thoiDiem: b.thoiDiem });
+}
+
 /** Kiểm tra mật khẩu theo định dạng pbkdf2_sha256$<vòng>$<base64> bằng Web Crypto API. */
 export async function verifyPbkdf2(password: string, muoiHex: string, matKhauBam: string): Promise<boolean> {
   const parts = matKhauBam.split("$");

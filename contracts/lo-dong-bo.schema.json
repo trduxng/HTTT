@@ -4,7 +4,7 @@
   "title": "Lô đồng bộ (bàn chấm → máy chủ)",
   "description": "Mục 6.4 kế hoạch. Máy chủ trả { nhan: [soPhieu], xungDot: [soPhieu], tuChoi: [{soPhieu, lyDo}] }.",
   "type": "object",
-  "required": ["maLo", "maBan", "soKH", "guiLuc", "phieu", "maBam"],
+  "required": ["maLo", "maBan", "soKH", "guiLuc", "phieu", "maBam", "chuKy"],
   "properties": {
     "maLo": { "type": "string" },
     "maBan": { "type": "string" },
@@ -41,6 +41,7 @@
         }
       }
     },
-    "maBam": { "type": "string" }
+    "maBam": { "type": "string" },
+    "chuKy": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "HMAC-SHA256(khoaKy của bàn, maBam), migration 018" }
   }
 }

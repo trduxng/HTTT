@@ -106,7 +106,7 @@ export function seedDanhMuc(db: Db): void {
   const xl = ins("INSERT INTO XEPLOAI VALUES (?,?,?,?)");
   XEP_LOAI.forEach((r) => xl.run(...r));
 
-  const ban = ins("INSERT INTO BANCHAM VALUES (?,?,?,?)");
+  const ban = ins("INSERT INTO BANCHAM (MaBan, MaBai, TrangThai, LanDongBoCuoi) VALUES (?,?,?,?)");
   ["BAN01", "BAN02", "BAN03", "BAN04"].forEach((m, i) => ban.run(m, i < 2 ? "BAI01" : "BAI02", "Trực tuyến", null));
 
   db.prepare(

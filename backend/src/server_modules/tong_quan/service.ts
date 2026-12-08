@@ -7,6 +7,7 @@ import { applyScope, type NguoiDungPhien } from "../../core/auth.js";
 import { phamVi } from "../../core/config.js";
 import type { Db } from "../../core/db.js";
 import { khongTimThay } from "../../core/errors.js";
+import { trangThaiBanCuaDot } from "../m03_plan/service.js";
 
 export type BienThe = "troly" | "chihuy" | "bgd" | "khoa";
 export type TrangThaiBuoc = "xong" | "dang" | "chua";
@@ -15,7 +16,7 @@ export type ViecCho = { noiDung: string; mucDo: "do" | "vang" | "lam"; duongDan?
 
 export function bienThe(nd: NguoiDungPhien): BienThe {
   if (nd.maVT === "VT02") return "khoa";
-  if (nd.hoSo === "TroLy" || nd.hoSo === "QuanTri") return "troly";
+  if (nd.hoSo === "TroLy" || nd.hoSo === "TruongPhong" || nd.hoSo === "QuanTri") return "troly";
   if (nd.hoSo === "ChiHuy") return "chihuy";
   return "bgd";
 }
@@ -26,10 +27,17 @@ export function danhSachDot(db: Db): Dot[] {
   return db.prepare("SELECT SoKH, NamHoc, DotKT, TuNgay, DenNgay, HanPhucTra FROM KEHOACH ORDER BY TuNgay DESC").all() as Dot[];
 }
 
-/** Đợt mặc định: đợt chưa kết thúc gần nhất, nếu không có thì đợt mới nhất. */
+/**
+ * Đợt mặc định: đợt đang diễn ra bắt đầu muộn nhất (đợt vừa lập), nếu không có thì đợt sắp tới gần nhất,
+ * nếu không nữa thì đợt mới nhất.
+ */
 export function dotMacDinh(ds: Dot[], hom = todayIso()): Dot | undefined {
-  const conMo = ds.filter((d) => d.DenNgay >= hom).sort((a, b) => a.TuNgay.localeCompare(b.TuNgay));
-  return conMo[0] ?? ds[0];
+  const dangDien = ds
+    .filter((d) => d.TuNgay <= hom && d.DenNgay >= hom)
+    .sort((a, b) => b.TuNgay.localeCompare(a.TuNgay) || b.SoKH.localeCompare(a.SoKH));
+  if (dangDien[0]) return dangDien[0];
+  const sapToi = ds.filter((d) => d.TuNgay > hom).sort((a, b) => a.TuNgay.localeCompare(b.TuNgay));
+  return sapToi[0] ?? ds[0];
 }
 
 const n = (db: Db, sql: string, ...p: unknown[]) => ((db.prepare(sql).get(...p) as { n: number | null } | undefined)?.n ?? 0);
@@ -86,7 +94,7 @@ export function tongQuan(db: Db, nd: NguoiDungPhien, soKHChon?: string) {
   ).get(soKH, ...sc.params) as { tong: number; dat: number | null; khongDat: number | null; choDuyet: number | null };
   const tyLeDat = kq.tong > 0 ? Math.round(((kq.dat ?? 0) / kq.tong) * 1000) / 10 : null;
 
-  const ban = db.prepare("SELECT MaBan, TrangThai, LanDongBoCuoi FROM BANCHAM ORDER BY MaBan").all() as Array<{ MaBan: string; TrangThai: string; LanDongBoCuoi: string | null }>;
+  const ban = trangThaiBanCuaDot(db, soKH);
   const banTrucTuyen = ban.filter((b) => b.TrangThai === "Trực tuyến").length;
 
   /* ---- Danh sách theo đại đội ---- */
@@ -164,7 +172,7 @@ export function tongQuan(db: Db, nd: NguoiDungPhien, soKHChon?: string) {
     }
     if (dotJson.dangDienRa || coPhieu) {
       for (const b of ban.filter((x) => x.TrangThai === "Mất kết nối" || x.TrangThai === "Hỏng")) {
-        viecCho.push({ noiDung: `${b.MaBan} ${b.TrangThai.toLowerCase()}${b.LanDongBoCuoi ? ` từ ${b.LanDongBoCuoi.slice(11, 16)}` : ""}`, mucDo: "do", duongDan: "/giam-sat" });
+        viecCho.push({ noiDung: `${b.MaBan} ${b.TrangThai.toLowerCase()}${b.MocTinHieu ? ` từ ${b.MocTinHieu.slice(11, 16)}` : ""}`, mucDo: "do", duongDan: "/giam-sat" });
       }
     }
     if (xungDot > 0) viecCho.push({ noiDung: `${xungDot} phiếu xung đột chờ xử lý`, mucDo: "do", duongDan: "/giam-sat" });
@@ -212,7 +220,15 @@ export function tongQuan(db: Db, nd: NguoiDungPhien, soKHChon?: string) {
     dot: dotJson,
     dsDot,
     buoc: bt === "bgd" ? [] : buoc,
-    viecTiepTheo: bt === "bgd" || !tiepTheo ? null : { nhan: tenViecTiepTheo(tiepTheo, dsTrangThai), duongDan: tiepTheo.duongDan ?? null },
+    // Việc tiếp theo chỉ gợi ý cho người làm việc đó: trợ lý, chỉ huy theo các bước; Trưởng phòng ĐT khi có kết quả chờ duyệt.
+    viecTiepTheo:
+      nd.hoSo === "TruongPhong"
+        ? (kq.choDuyet ?? 0) > 0
+          ? { nhan: `Duyệt ${kq.choDuyet} kết quả đợt ${soKH}`, duongDan: "/ket-qua" }
+          : null
+        : (nd.hoSo !== "TroLy" && bt !== "chihuy") || !tiepTheo
+          ? null
+          : { nhan: tenViecTiepTheo(tiepTheo, dsTrangThai), duongDan: tiepTheo.duongDan ?? null },
     chiSo,
     nhomTheo: theoLop ? "lop" : "dai-doi",
     tienDo,

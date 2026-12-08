@@ -8,11 +8,13 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
+import Database from "better-sqlite3";
+
 import { ghiThayDoi, ghiTruyCap, kiemChuoiThayDoi, nowIso, todayIso } from "../../core/audit.js";
 import { parseThoiDiem, type NguoiDungPhien } from "../../core/auth.js";
 import { dbPath } from "../../core/config.js";
 import { bamMatKhau, maKiemTraKetQua, maKiemTraPhieu } from "../../core/crypto.js";
-import type { Db } from "../../core/db.js";
+import { closeDb, getDb, type Db } from "../../core/db.js";
 import { ApiError, duLieuSai, khongTimThay } from "../../core/errors.js";
 import { HO_SO, type HoSo } from "../../core/hoso.js";
 
@@ -344,6 +346,57 @@ export async function taoSaoLuu(db: Db, nd: NguoiDungPhien) {
   const st = fs.statSync(dich);
   ghiThayDoi(db, "HETHONG", tenTep, "SaoLuu", null, `${st.size} bytes`, nd.maND, "Sao lưu CSDL SQLite");
   return { tenTep, kichThuoc: st.size, thoiDiem: nowIso(now) };
+}
+
+export function duongDanSaoLuuAnToan(db: Db, tenTep: string): string {
+  const clean = tenTep.trim();
+  if (!/^[a-zA-Z0-9._-]+\.db$/.test(clean) || path.basename(clean) !== clean) {
+    throw duLieuSai("Tên tệp sao lưu không hợp lệ");
+  }
+  const full = path.join(thuMucSaoLuu(db), clean);
+  if (!fs.existsSync(full)) throw khongTimThay(`tệp sao lưu ${clean}`);
+  return full;
+}
+
+export async function phucHoiSaoLuu(db: Db, nd: NguoiDungPhien, tenTep: string) {
+  if (!db.name || db.name === ":memory:") {
+    throw duLieuSai("Không hỗ trợ phục hồi trực tiếp trên CSDL bộ nhớ tạm");
+  }
+  const src = duongDanSaoLuuAnToan(db, tenTep);
+
+  // Kiểm tra tệp sao lưu có phải SQLite hợp lệ của hệ thống không trước khi ghi đè.
+  let checkConn: Database.Database | null = null;
+  try {
+    checkConn = new Database(src, { readonly: true, fileMustExist: true });
+    const n = (
+      checkConn
+        .prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('HOCVIEN','NGUOIDUNG','PHIEUCHAM','KETQUA')")
+        .get() as { n: number }
+    ).n;
+    if (n < 4) throw duLieuSai("Tệp sao lưu không chứa cấu trúc bảng hợp lệ của hệ thống");
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    throw duLieuSai("Tệp sao lưu bị hỏng hoặc không phải định dạng SQLite hợp lệ");
+  } finally {
+    checkConn?.close();
+  }
+
+  const targetFile = db.name;
+  const dir = thuMucSaoLuu(db);
+  fs.mkdirSync(dir, { recursive: true });
+  const now = new Date();
+  const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}_${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}${String(now.getSeconds()).padStart(2, "0")}`;
+  const tenBanDuPhong = `pre_restore_${stamp}.db`;
+  await db.backup(path.join(dir, tenBanDuPhong));
+
+  // Đóng kết nối dùng chung, xoá WAL/SHM cũ, chép đè tệp sao lưu rồi mở lại.
+  closeDb();
+  for (const s of ["-wal", "-shm"]) fs.rmSync(targetFile + s, { force: true });
+  fs.copyFileSync(src, targetFile);
+
+  const newDb = getDb();
+  ghiThayDoi(newDb, "HETHONG", tenTep, "PhucHoi", tenBanDuPhong, tenTep, nd.maND, "Phục hồi CSDL từ bản sao lưu");
+  return { ok: true, tenTep, banDuPhongTruocKhiPhucHoi: tenBanDuPhong, thoiDiem: nowIso() };
 }
 
 export function quetToanVen(db: Db, nd: NguoiDungPhien, ghiNhatKy = true) {

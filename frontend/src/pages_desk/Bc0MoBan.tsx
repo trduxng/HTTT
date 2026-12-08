@@ -74,8 +74,14 @@ export default function Bc0MoBan({ goiHienTai, onNapGoi, onDangNhapThanhCong }: 
         credentials: "same-origin",
       });
       const data = (await res.json().catch(() => ({}))) as { thongBao?: string };
+      if (res.status === 401 || res.status === 403) {
+        // Xuất gói chứa khoá ký của bàn nên chỉ Trợ lý đã đăng nhập mới tải được.
+        throw new Error(
+          "Chỉ Trợ lý mới tải được gói từ máy chủ. Mở trang chế độ Máy chủ ở tab khác của cùng trình duyệt (cùng địa chỉ, bỏ /ban-cham), đăng nhập troly_qh rồi bấm lại; hoặc bấm Chọn tệp JSON… để nạp tệp goi_BANxx.json Trợ lý đã xuất.",
+        );
+      }
       if (!res.ok) {
-        throw new Error(data.thongBao || `Không tải được gói từ máy chủ (HTTP ${res.status}). Hãy đăng nhập Trợ lý ở chế độ Máy chủ hoặc chọn tệp JSON.`);
+        throw new Error(data.thongBao || `Không tải được gói từ máy chủ (HTTP ${res.status}). Hãy chọn tệp JSON do Trợ lý xuất.`);
       }
       const goi = await kiemTraHopLeGoi(data);
       await luuGoiVaoDb(goi);
@@ -204,6 +210,10 @@ export default function Bc0MoBan({ goiHienTai, onNapGoi, onDangNhapThanhCong }: 
               <input type="file" accept="application/json,.json" onChange={(e) => void chonTepJson(e)} className="hidden" />
             </label>
           </div>
+          <p className="text-sm text-slate-700">
+            Cách thường dùng: chọn tệp goi_BANxx.json do Trợ lý xuất ở màn Danh sách dự kiểm tra. Nút Tải gói từ máy chủ chỉ dùng
+            được khi trình duyệt này đang đăng nhập tài khoản Trợ lý ở chế độ Máy chủ.
+          </p>
 
           {goiHienTai && (
             <div className="rounded-lg border-2 border-blue-800 bg-blue-50 p-4 text-base text-slate-950">

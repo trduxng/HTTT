@@ -53,8 +53,8 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
     const q = tuKhoa.trim().toLowerCase();
     return goi.hocVien.filter((hv) => {
       const p = phieuTheoHV.get(hv.maHV);
+      // Khi lọc "Chưa chấm / chưa xác nhận": giữ HV chưa chấm và phiếu "Chưa xác nhận" để GK có thể sửa lại trước khi Tổ trưởng khoá.
       if (chiChuaCham && p && p.TrangThai !== "Chưa xác nhận") return false;
-      if (chiChuaCham && p && !p.GhiChuTraLai) return false;
       if (!q) return true;
       return (
         hv.maHV.toLowerCase().includes(q) ||
@@ -132,10 +132,17 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
     return map;
   }, [goi.loi]);
 
+  const dongTacDaNhap = useMemo(
+    () => goi.dongTac.filter((dt) => diemMap[dt.maDT] !== undefined && !Number.isNaN(diemMap[dt.maDT])),
+    [goi.dongTac, diemMap],
+  );
+
   const dongTacThieu = useMemo(
     () => goi.dongTac.filter((dt) => diemMap[dt.maDT] === undefined || Number.isNaN(diemMap[dt.maDT])),
     [goi.dongTac, diemMap],
   );
+
+  const thieuDieuKienLuu = lanKT === 1 ? dongTacThieu.length > 0 : dongTacDaNhap.length === 0;
 
   const diemTB = useMemo(() => {
     const vals = goi.dongTac.map((dt) => diemMap[dt.maDT]).filter((v): v is number => typeof v === "number" && !Number.isNaN(v));
@@ -180,8 +187,12 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
 
   const luuPhieu = async () => {
     if (!hvHienTai || daKhoa) return;
-    if (dongTacThieu.length > 0) {
+    if (lanKT === 1 && dongTacThieu.length > 0) {
       setCanhBao(`Còn thiếu điểm: ${dongTacThieu.map((d) => `Động tác ${d.thuTu}`).join(", ")}`);
+      return;
+    }
+    if (lanKT === 2 && dongTacDaNhap.length === 0) {
+      setCanhBao("Chế độ chấm lại phúc tra cần nhập ít nhất 1 động tác");
       return;
     }
     setDangLuu(true);
@@ -208,11 +219,12 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
         LyDoVang: null,
       });
 
+      const dsLuu = lanKT === 1 ? goi.dongTac : dongTacDaNhap;
       await deskDb.transaction("rw", deskDb.PHIEUCHAM, deskDb.CT_PHIEUCHAM, deskDb.MINHCHUNG, async () => {
         await deskDb.PHIEUCHAM.put(record);
         await deskDb.CT_PHIEUCHAM.where("SoPhieu").equals(soPhieu).delete();
         await deskDb.CT_PHIEUCHAM.bulkPut(
-          goi.dongTac.map((dt) => ({
+          dsLuu.map((dt) => ({
             SoPhieu: soPhieu,
             MaDT: dt.maDT,
             Diem: diemMap[dt.maDT]!,
@@ -564,13 +576,17 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
             {/* Thanh lưu phiếu */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-slate-200 pt-4">
               <div className="text-base font-semibold text-red-800">
-                {dongTacThieu.length > 0
-                  ? `Còn thiếu: ${dongTacThieu.map((d) => `Động tác ${d.thuTu}`).join(", ")}`
-                  : "Đã nhập đủ 7 động tác."}
+                {lanKT === 1
+                  ? dongTacThieu.length > 0
+                    ? `Còn thiếu: ${dongTacThieu.map((d) => `Động tác ${d.thuTu}`).join(", ")}`
+                    : "Đã nhập đủ 7 động tác."
+                  : dongTacDaNhap.length === 0
+                    ? "Chế độ phúc tra: hãy nhập ít nhất 1 động tác cần chấm lại."
+                    : `Chế độ phúc tra: đã nhập ${dongTacDaNhap.length}/7 động tác.`}
               </div>
               <button
                 type="button"
-                disabled={daKhoa || dangLuu || dongTacThieu.length > 0}
+                disabled={daKhoa || dangLuu || thieuDieuKienLuu}
                 onClick={() => void luuPhieu()}
                 className="min-h-[52px] rounded-lg bg-blue-800 px-8 text-lg font-bold text-white hover:bg-blue-900 disabled:bg-slate-400"
               >

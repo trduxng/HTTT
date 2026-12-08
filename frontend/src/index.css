@@ -7,3 +7,12 @@
 
 html, body, #root { height: 100%; }
 body { @apply bg-slate-100 text-slate-900 antialiased; }
+
+/* In ấn (MB01, MB03, báo cáo): bỏ thanh bên, thanh trên; nội dung trải đủ các trang, nền trắng. */
+@media print {
+  .khong-in { display: none !important; }
+  html, body, #root { height: auto !important; background: #fff !important; }
+  .khung-in { display: block !important; height: auto !important; }
+  .vung-in { overflow: visible !important; padding: 0 !important; }
+  @page { size: A4 landscape; margin: 12mm; }
+}

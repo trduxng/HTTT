@@ -47,13 +47,16 @@ Hệ thống gồm **một ứng dụng thống nhất** với **hai chế độ
 
 | Nhóm vai trò (`MaVT`) | Hồ sơ (`HoSo`) | Tên đăng nhập | Mật khẩu | Phạm vi & Trang mặc định |
 | :--- | :--- | :--- | :--- | :--- |
-| Phòng Đào tạo (`VT03`) | `TroLy` | `troly_qh` / `truongphong_dt` | `TroLy@2026` | Toàn tiểu đoàn → `/tong-quan` |
-| Phòng Đào tạo (`VT03`) | `QuanTri` | `quantri` | `QuanTri@2026` | Toàn tiểu đoàn + Quản trị → `/tong-quan` |
-| Phòng Đào tạo (`VT03`) | `BanGiamDoc` | `bgd` | `BanGiamDoc@2026` | Toàn tiểu đoàn (chỉ xem/in) → `/tong-quan` |
+| Phòng Đào tạo (`VT03`) | `TroLy` | `troly_qh` | `TroLy@2026` | Lập đợt, chốt danh sách, giám sát, tính điểm, xét phúc tra → `/tong-quan` |
+| Phòng Đào tạo (`VT03`) | `TruongPhong` | `truongphong_dt` | `TruongPhong@2026` | Duyệt, khoá kết quả; xử lý cảnh báo DSS; còn lại chỉ xem → `/tong-quan` |
+| Phòng Đào tạo (`VT03`) | `QuanTri` | `quantri` | `QuanTri@2026` | Quản trị hệ thống; nghiệp vụ chỉ xem → `/tong-quan` |
+| Phòng Đào tạo (`VT03`) | `BanGiamDoc` | `bgd` | `BanGiamDoc@2026` | Toàn tiểu đoàn, chỉ xem và in → `/tong-quan` |
 | Phòng Đào tạo (`VT03`) | `ChiHuy` | `chihuy_d1`, `chihuy_c1`..`chihuy_c6` | `ChiHuy@2026` | Giới hạn đơn vị (`d1`, `c1..c6`) → `/tong-quan` |
 | Khoa QSC (`VT02`) | `MacDinh` | `giamkhao01`..`giamkhao08` | `GiamKhao@2026` | Chấm điểm tại Bàn chấm → `/tong-quan` |
 | Khoa QSC (`VT02`) | `ToTruong` | `totruong01`..`totruong04` | `ToTruong@2026` | Chấm, Xác nhận & Đồng bộ tại Bàn chấm → `/tong-quan` |
 | Học viên (`VT01`) | `MacDinh` | `HV0001`..`HV0450` | `HocVien@2026` | Chỉ dữ liệu của mình → `/ket-qua-cua-toi` |
+
+> **Phân quyền theo bộ phận (migration 019):** mỗi hồ sơ chỉ thao tác phần việc của mình; các màn khác hiện nhãn *Chỉ xem* và không có nút thao tác, máy chủ trả `403` nếu gọi API ngoài quyền. Trợ lý tính điểm nhưng không tự duyệt; Trưởng phòng ĐT duyệt.
 
 > **Bảo mật đăng nhập:** Nhập sai mật khẩu **5 lần liên tiếp** tài khoản tự khóa **15 phút**. Quản trị viên mở khóa tại **Quản trị → Tài khoản & nhật ký**.
 
@@ -105,10 +108,10 @@ Hệ thống gồm **một ứng dụng thống nhất** với **hai chế độ
 3. *Dự phòng mất mạng toàn buổi:* Bấm **Xuất tệp lô ra USB**, mang sang máy chủ tiểu đoàn để nạp.
 
 ### Bước 5 — Giám sát bàn, Xử lý xung đột, Tính điểm & In `MB03` (`MC-3`, `MC-4`, Trợ lý)
-1. Vào **Giám sát bàn chấm** (`/giam-sat`): theo dõi 4 trạng thái bàn (*Trực tuyến*, *Ngoại tuyến*, *Mất kết nối*, *Hỏng*) và tiến độ từng đại đội `c1–c6`. Nếu hai bàn chấm trùng một học viên trong cùng đợt/lần, hệ thống giữ phiếu xác nhận sớm hơn và đưa phiếu sau vào bảng **Phiếu xung đột** để trợ lý xử lý trước khi tính điểm.
+1. Vào **Giám sát bàn chấm** (`/giam-sat`): theo dõi các bàn được phân công cho đợt (*Trực tuyến*, *Mất kết nối* sau 3 phút không có tín hiệu; *Ngoại tuyến*/*Hỏng* do quản trị đặt ở Danh mục → Bàn chấm và được giữ nguyên) và tiến độ từng đại đội `c1–c6`. Nếu hai bàn chấm trùng một học viên trong cùng đợt/lần, hệ thống giữ phiếu xác nhận sớm hơn và đưa phiếu sau vào bảng **Phiếu xung đột** để trợ lý xử lý trước khi tính điểm.
 2. Vào **Kết quả đợt** (`/ket-qua`):
    - Kiểm tra dải trạng thái (không còn phiếu xung đột).
-   - Bấm nút chính theo đúng thứ tự: **Tính ĐTB & xếp loại** → **Duyệt kết quả** (khóa `KETQUA`, kích hoạt Trigger chặn sửa `TH1`) → **In MB03**.
+   - Bấm nút chính theo đúng thứ tự: **Tính ĐTB & xếp loại** (trợ lý) → **Duyệt kết quả** (Trưởng phòng ĐT `truongphong_dt`) (khóa `KETQUA`, kích hoạt Trigger chặn sửa `TH1`) → **In MB03**.
    - Bấm vào từng dòng học viên để xem chi tiết 7 động tác và ảnh minh chứng (hệ thống tự kiểm lại SHA-256 tệp ảnh trên đĩa trước khi hiển thị — nếu ảnh bị tráo sẽ báo lỗi `409`, `TH3`; mọi lượt xem ảnh đều ghi vào `NHATKY_TRUYCAP`).
 
 ### Bước 6 — Học viên tra cứu kết quả (`MC-5`)

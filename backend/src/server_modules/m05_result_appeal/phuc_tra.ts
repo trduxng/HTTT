@@ -51,9 +51,11 @@ export function phucTraRouter(): Router {
   r.get("/phuc-tra", requireDayDu, requireAuth, (req, res, next) => {
     try {
       const nd = req.nd!;
-      const duocXemAll = nd.quyen.has("PHUCTRA.XET") || nd.quyen.has("PHUCTRA.CHAMLAI");
+      // Trợ lý (XET) và cấp xem (XEM) thấy toàn bộ; giám khảo (CHAMLAI) chỉ thấy đơn được giao cho mình; học viên thấy đơn của mình.
+      const duocXemAll = nd.quyen.has("PHUCTRA.XET") || nd.quyen.has("PHUCTRA.XEM");
+      const laGKPhucTra = !duocXemAll && nd.quyen.has("PHUCTRA.CHAMLAI") && !!nd.maCB;
       const laHV = nd.maVT === "VT01" && !!nd.maHV;
-      if (!duocXemAll && !laHV) throw khongCoQuyen();
+      if (!duocXemAll && !laGKPhucTra && !laHV) throw khongCoQuyen();
 
       const db = getDb();
       const soKH = typeof req.query.soKH === "string" && req.query.soKH.trim() ? req.query.soKH.trim() : null;
@@ -64,6 +66,10 @@ export function phucTraRouter(): Router {
       if (laHV) {
         where.push("d.MaHV = ?");
         params.push(nd.maHV);
+      }
+      if (laGKPhucTra) {
+        where.push("ptl.MaCBPhucTra = ?");
+        params.push(nd.maCB);
       }
       if (soKH) {
         where.push("d.SoKH = ?");
@@ -79,11 +85,13 @@ export function phucTraRouter(): Router {
           `SELECT d.SoDon, d.SoKH, d.MaHV, hv.HoDem || ' ' || hv.Ten AS HoTenHV, hv.MaDV, dv.TenDV,
                   d.NgayNop, d.XacNhanDonVi, d.TrangThai, d.LyDoKhongXet,
                   pc.SoPhieu, pc.MaCB AS MaCBLan1, cb1.HoDem || ' ' || cb1.Ten AS TenCBLan1,
+                  mc.MaMC,
                   ptl.SoPTL, ptl.NgayLap AS NgayLapPTL, ptl.MaCBPhucTra, cb2.HoDem || ' ' || cb2.Ten AS TenCBPhucTra, ptl.KetLuan
              FROM DONPHUCTRA d
              JOIN HOCVIEN hv ON hv.MaHV = d.MaHV
              JOIN DONVI dv ON dv.MaDV = hv.MaDV
              LEFT JOIN PHIEUCHAM pc ON pc.SoKH = d.SoKH AND pc.MaHV = d.MaHV AND pc.LanKT = 1 AND pc.TrangThai = 'Đã xác nhận'
+             LEFT JOIN MINHCHUNG mc ON mc.SoPhieu = pc.SoPhieu
              LEFT JOIN CANBO cb1 ON cb1.MaCB = pc.MaCB
              LEFT JOIN PHIEUTRALOI ptl ON ptl.SoDon = d.SoDon
              LEFT JOIN CANBO cb2 ON cb2.MaCB = ptl.MaCBPhucTra
@@ -104,6 +112,7 @@ export function phucTraRouter(): Router {
         SoPhieu: string | null;
         MaCBLan1: string | null;
         TenCBLan1: string | null;
+        MaMC: string | null;
         SoPTL: string | null;
         NgayLapPTL: string | null;
         MaCBPhucTra: string | null;
@@ -148,6 +157,7 @@ export function phucTraRouter(): Router {
         lyDoKhongXet: d.LyDoKhongXet,
         maCBLan1: d.MaCBLan1,
         tenCBLan1: d.TenCBLan1,
+        maMC: d.MaMC,
         phieuTraLoi: d.SoPTL
           ? {
               soPTL: d.SoPTL,
@@ -198,7 +208,8 @@ export function phucTraRouter(): Router {
         return { maDT, lyDoDeNghi };
       });
 
-      const ngayNop = typeof body.ngayNop === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.ngayNop) ? body.ngayNop : todayIso();
+      // Ngày nộp luôn lấy theo đồng hồ máy chủ: nếu nhận từ yêu cầu, học viên tự ghi lùi ngày để vượt R1 (hạn phúc tra).
+      const ngayNop = todayIso();
       const xacNhanDonVi = typeof body.xacNhanDonVi === "string" && body.xacNhanDonVi.trim() ? body.xacNhanDonVi.trim() : "Đã xác nhận đại đội";
 
       // Kiểm tra bảng quyết định R1–R4
@@ -402,8 +413,12 @@ export function phucTraRouter(): Router {
         .prepare("SELECT SoPTL, MaCBPhucTra FROM PHIEUTRALOI WHERE SoDon = ?")
         .get(soDon) as { SoPTL: string; MaCBPhucTra: string | null } | undefined;
 
+      // Giám khảo (không có quyền xét) chỉ chấm lại đơn được giao cho chính mình.
+      if (!nd.quyen.has("PHUCTRA.XET") && (!ptlCur?.MaCBPhucTra || ptlCur.MaCBPhucTra !== nd.maCB)) {
+        throw khongCoQuyen();
+      }
       const maCBPhucTra =
-        (typeof body.maCBPhucTra === "string" && body.maCBPhucTra.trim()) ||
+        (nd.quyen.has("PHUCTRA.XET") && typeof body.maCBPhucTra === "string" && body.maCBPhucTra.trim()) ||
         ptlCur?.MaCBPhucTra ||
         nd.maCB ||
         null;
@@ -424,6 +439,18 @@ export function phucTraRouter(): Router {
         .prepare("SELECT MaDT, Diem FROM CT_PHIEUCHAM WHERE SoPhieu = ?")
         .all(pc.SoPhieu) as Array<{ MaDT: string; Diem: number }>;
       const diemCuMap = new Map(ctPhieuRows.map((x) => [x.MaDT, x.Diem]));
+      // Điểm đang có hiệu lực: đè bằng điểm sau phúc tra của các đơn khác đã "Điều chỉnh" trong cùng đợt.
+      // Thiếu bước này thì đơn sau tính lại ĐTB từ phiếu lần 1 và làm mất điều chỉnh của đơn trước.
+      const daDieuChinh = db
+        .prepare(
+          `SELECT ct.MaDT, ct.DiemMoi FROM CT_PHIEUTRALOI ct
+             JOIN PHIEUTRALOI ptl ON ptl.SoPTL = ct.SoPTL
+             JOIN DONPHUCTRA d ON d.SoDon = ptl.SoDon
+            WHERE d.SoKH = ? AND d.MaHV = ? AND d.SoDon <> ? AND ptl.KetLuan = 'Điều chỉnh'
+            ORDER BY ptl.NgayLap, ptl.SoPTL`,
+        )
+        .all(don.SoKH, don.MaHV, soDon) as Array<{ MaDT: string; DiemMoi: number }>;
+      for (const x of daDieuChinh) diemCuMap.set(x.MaDT, x.DiemMoi);
 
       const dsChamLai: Array<{ maDT: string; diemCu: number; diemMoi: number }> = [];
       for (const item of body.chiTiet) {

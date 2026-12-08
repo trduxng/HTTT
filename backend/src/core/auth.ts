@@ -220,6 +220,17 @@ export function requireQuyen(...maQuyen: string[]): RequestHandler {
   };
 }
 
+/** Có ít nhất một trong các quyền (dùng cho màn hình vừa có người thao tác vừa có người chỉ xem). */
+export function requireMotTrong(...maQuyen: string[]): RequestHandler {
+  return (req, _res, next) => {
+    const nd = req.nd;
+    if (!nd) return next(chuaDangNhap());
+    if (maQuyen.some((q) => nd.quyen.has(q))) return next();
+    ghiTruyCap(getDb(), nd.maND, mayTram(req), `TU_CHOI ${maQuyen.join("|")}`.slice(0, 60), "Thất bại");
+    next(khongCoQuyen());
+  };
+}
+
 /**
  * Điều kiện phạm vi cho mọi truy vấn danh sách (không route nào tự viết điều kiện lọc riêng).
  *   - Quyền gắn ChiCuaMinh = 'C' (học viên): chỉ dòng có MaHV của chính mình.

@@ -11,6 +11,16 @@ import { useAuth } from "../../shared/auth";
 import { Button, Card, DataTable, Dialog, EmptyState, O, PageHeader, StatusBadge, kieuInput } from "../../shared/ui";
 
 type DongTac = { thuTu: number; tenDT: string; diemToiDa: number; diem: number | null; loiChinh: string | null };
+type PhucTraCuaToi = {
+  soDon: string;
+  ngayNop: string;
+  trangThai: string;
+  lyDoKhongXet: string | null;
+  soPTL: string | null;
+  ngayLapPTL: string | null;
+  ketLuan: string | null;
+};
+
 type KQ = {
   hocVien: { maHV: string; hoTen: string; donVi: string };
   dsDot: Array<{ soKH: string; namHoc: string; dotKT: number }>;
@@ -22,6 +32,9 @@ type KQ = {
     ngayDuyet: string;
     maBan: string | null;
     ngayCham: string | null;
+    daKyNhan?: boolean;
+    thoiDiemKyNhan?: string | null;
+    phucTra?: PhucTraCuaToi[];
     dongTac: DongTac[];
   };
 };
@@ -50,14 +63,38 @@ export default function KetQuaCuaToi() {
   const [dtPhucTra, setDtPhucTra] = useState<DongTac | null>(null);
   const [lyDoPT, setLyDoPT] = useState("");
   const [dangGui, setDangGui] = useState(false);
+  const [dangKyNhan, setDangKyNhan] = useState(false);
   const [thongBao, setThongBao] = useState<string | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
 
-  useEffect(() => {
+  const taiKetQua = useCallback(() => {
     api<KQ>(`/ket-qua/cua-toi${soKH ? `?soKH=${soKH}` : ""}`)
       .then(setD)
       .catch(() => setD(null));
   }, [soKH]);
+
+  useEffect(() => {
+    taiKetQua();
+  }, [taiKetQua]);
+
+  const kyNhanKetQua = async () => {
+    if (!d?.ketQua) return;
+    setDangKyNhan(true);
+    setLoi(null);
+    setThongBao(null);
+    try {
+      const kq = await api<{ daKyNhan: boolean; thoiDiemKyNhan: string }>("/ket-qua/cua-toi/ky-nhan", {
+        method: "POST",
+        body: { soKH: d.ketQua.soKH },
+      });
+      setThongBao(`Đã xác nhận ký nhận kết quả đợt ${d.ketQua.soKH} lúc ${kq.thoiDiemKyNhan}`);
+      taiKetQua();
+    } catch (e) {
+      setLoi(e instanceof LoiApi ? e.thongBao : "Không thể ký nhận kết quả");
+    } finally {
+      setDangKyNhan(false);
+    }
+  };
 
   const taiLuyenTap = useCallback(async () => {
     if (!duocLuyenTap) return;
@@ -94,6 +131,7 @@ export default function KetQuaCuaToi() {
       );
       setDtPhucTra(null);
       setLyDoPT("");
+      taiKetQua();
     } catch (e) {
       setLoi(e instanceof LoiApi ? e.thongBao : "Không gửi được đơn phúc tra");
     } finally {
@@ -216,7 +254,18 @@ export default function KetQuaCuaToi() {
               <div className="text-xs text-slate-600">{fmtNgay(kq.ngayCham)}</div>
             </Card>
           </div>
-          <Card tieuDe="Điểm từng động tác">
+          <Card
+            tieuDe="Điểm từng động tác"
+            phai={
+              kq.daKyNhan ? (
+                <StatusBadge mau="xanh">Đã ký nhận ({kq.thoiDiemKyNhan?.slice(0, 16) ?? "OK"})</StatusBadge>
+              ) : (
+                <Button type="button" bien="chinh" disabled={dangKyNhan} onClick={() => void kyNhanKetQua()}>
+                  {dangKyNhan ? "Đang xác nhận..." : "Ký nhận kết quả"}
+                </Button>
+              )
+            }
+          >
             <DataTable<DongTac>
               khoa={(r) => String(r.thuTu)}
               dong={kq.dongTac}
@@ -249,6 +298,22 @@ export default function KetQuaCuaToi() {
               ]}
             />
           </Card>
+
+          {kq.phucTra && kq.phucTra.length > 0 && (
+            <Card tieuDe="Phiếu trả lời phúc tra (MB05)">
+              <DataTable<PhucTraCuaToi>
+                khoa={(r) => r.soDon}
+                dong={kq.phucTra}
+                cot={[
+                  { tieuDe: "Số đơn", o: (r) => <span className="font-mono text-xs">{r.soDon}</span> },
+                  { tieuDe: "Ngày nộp", o: (r) => fmtNgay(r.ngayNop) },
+                  { tieuDe: "Trạng thái", o: (r) => <StatusBadge mau={r.trangThai === "Đã xử lý" ? "xanh" : r.trangThai === "Chờ phúc tra" ? "vang" : "xam"}>{r.trangThai}</StatusBadge> },
+                  { tieuDe: "Số phiếu MB05", o: (r) => r.soPTL ?? "–" },
+                  { tieuDe: "Kết luận", o: (r) => r.ketLuan ?? r.lyDoKhongXet ?? "Chờ giải quyết" },
+                ]}
+              />
+            </Card>
+          )}
         </div>
       )}
 

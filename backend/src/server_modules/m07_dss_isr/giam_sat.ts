@@ -11,6 +11,7 @@ import { parseThoiDiem, type NguoiDungPhien } from "../../core/auth.js";
 import { maKiemTraPhieu } from "../../core/crypto.js";
 import type { Db } from "../../core/db.js";
 import { ApiError, duLieuSai, khongTimThay } from "../../core/errors.js";
+import { banCuaDot } from "../m03_plan/service.js";
 import { danhSachDot, dotMacDinh } from "../tong_quan/service.js";
 
 /** Quá 3 chu kỳ 60 giây (180 giây) không có tín hiệu heartbeat thì coi là mất kết nối. */
@@ -113,7 +114,7 @@ export function duLieuGiamSat(db: Db, soKHChon?: string, nowMs = Date.now()) {
     nhan: `${d.SoKH} · Đợt ${d.DotKT} năm học ${d.NamHoc}`,
   }));
 
-  // 1. Trạng thái 4 bàn chấm + phát hiện mất kết nối (> 3 chu kỳ 60s không có NHATKY_BAN)
+  // 1. Trạng thái các bàn chấm của đợt + phát hiện mất kết nối (> 3 chu kỳ 60s không có NHATKY_BAN)
   const banRows = db
     .prepare(
       `SELECT b.MaBan, b.MaBai, bai.TenBai, bai.DiaDiem, b.TrangThai, b.LanDongBoCuoi,
@@ -136,7 +137,9 @@ export function duLieuGiamSat(db: Db, soKHChon?: string, nowMs = Date.now()) {
     SoPhieuDaNhan: number;
   }>;
 
-  const banCham = banRows.map((b) => {
+  // Chỉ theo dõi các bàn tham gia đợt đang xem; đợt cũ chưa có phân công thì hiện đủ bàn.
+  const thamGia = banCuaDot(db, soKH);
+  const banCham = banRows.filter((b) => thamGia.size === 0 || thamGia.has(b.MaBan)).map((b) => {
     let trangThaiHieuLuc = b.TrangThai;
     let quaHanTinHieu = false;
     const mocTinHieu = b.TinHieuCuoi ?? b.LanDongBoCuoi;

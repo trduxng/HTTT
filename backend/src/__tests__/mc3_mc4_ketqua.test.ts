@@ -209,6 +209,15 @@ describe("PR-07 (MC-4, TH1, TH4): Tính ĐTB, duyệt MB03, trigger TH1 và phâ
   it("Tính ĐTB & xếp loại -> duyệt kết quả -> khớp quét toàn vẹn m08_admin -> chặn tính lại 409", async () => {
     const troLy = await dangNhap("troly_qh", MAT_KHAU_MAU.troLy);
 
+    // Bàn còn lượt chờ gửi -> chưa tính được (CHO_DONG_BO); sau khi mọi bàn báo đã gửi hết lô thì tính được.
+    const ts = nowIso(new Date(Date.now() + 1000)); // giờ máy, cùng dạng máy chủ ghi NHATKY_BAN
+    db.prepare("INSERT OR REPLACE INTO NHATKY_BAN (MaBan, ThoiDiem, TrangThai, SoLuotChoDongBo) VALUES ('BAN02', ?, 'Trực tuyến', 3)").run(ts);
+    const choGui = await troLy.post("/api/ket-qua/tinh").send({ soKH: SO_KH_TEST });
+    if (choGui.status === 409) expect(choGui.body.maLoi).toBe("CHO_DONG_BO");
+    for (const b of ["BAN01", "BAN02", "BAN03", "BAN04"]) {
+      db.prepare("INSERT OR REPLACE INTO NHATKY_BAN (MaBan, ThoiDiem, TrangThai, SoLuotChoDongBo) VALUES (?, ?, 'Trực tuyến', 0)").run(b, ts);
+    }
+
     const tinh = await troLy.post("/api/ket-qua/tinh").send({ soKH: SO_KH_TEST });
     expect(tinh.status).toBe(200);
     expect(tinh.body.soKetQua).toBe(2);
@@ -233,8 +242,11 @@ describe("PR-07 (MC-4, TH1, TH4): Tính ĐTB, duyệt MB03, trigger TH1 và phâ
     expect(truocDuyet.status).toBe(200);
     expect(truocDuyet.body.ketQua).toBeNull();
 
-    // Duyệt đợt
-    const duyet = await troLy.post("/api/ket-qua/duyet").send({ soKH: SO_KH_TEST });
+    // Trợ lý tính nhưng không tự duyệt; Trưởng phòng ĐT duyệt và khoá (ma trận phân quyền 08/12/2026).
+    expect((await troLy.post("/api/ket-qua/duyet").send({ soKH: SO_KH_TEST })).status).toBe(403);
+    const truongPhong = await dangNhap("truongphong_dt", MAT_KHAU_MAU.truongPhong);
+    expect((await truongPhong.post("/api/ket-qua/tinh").send({ soKH: SO_KH_TEST })).status).toBe(403);
+    const duyet = await truongPhong.post("/api/ket-qua/duyet").send({ soKH: SO_KH_TEST });
     expect(duyet.status).toBe(200);
     expect(duyet.body.soDaDuyet).toBe(2);
     expect(duyet.body.trangThaiDuyetDot).toBe("da-duyet");

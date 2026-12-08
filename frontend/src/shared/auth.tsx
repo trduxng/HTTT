@@ -42,6 +42,7 @@ const Ctx = createContext<AuthCtx | null>(null);
 export const TEN_HO_SO: Record<string, string> = {
   MacDinh: "",
   TroLy: "Trợ lý",
+  TruongPhong: "Trưởng phòng ĐT",
   QuanTri: "Quản trị",
   BanGiamDoc: "Ban Giám đốc",
   ChiHuy: "Chỉ huy đơn vị",
