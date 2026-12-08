@@ -42,7 +42,11 @@ async function kiemTraHopLeGoi(raw: unknown): Promise<GoiDanhMuc> {
 }
 
 export default function Bc0MoBan({ goiHienTai, onNapGoi, onDangNhapThanhCong }: Props) {
-  const [maBanTai, setMaBanTai] = useState(goiHienTai?.maBan ?? "BAN01");
+  // Mở từ màn Danh sách (nút "Mở bàn chấm") thì /ban-cham?ban=BAN0x chọn sẵn bàn.
+  const banTuDuongDan = new URLSearchParams(window.location.search).get("ban");
+  const [maBanTai, setMaBanTai] = useState(
+    goiHienTai?.maBan ?? (banTuDuongDan && DS_BAN_MAC_DINH.includes(banTuDuongDan) ? banTuDuongDan : "BAN01"),
+  );
   const [dangTaiGoi, setDangTaiGoi] = useState(false);
   const [maCBChon, setMaCBChon] = useState(goiHienTai?.giamKhao[0]?.maCB ?? "");
   const [matKhau, setMatKhau] = useState("");
@@ -302,6 +306,11 @@ export default function Bc0MoBan({ goiHienTai, onNapGoi, onDangNhapThanhCong }: 
           </button>
         </form>
       </div>
+      <p className="text-center text-sm">
+        <a href="/dang-nhap" className="font-medium text-blue-800 hover:underline">
+          ← Về màn đăng nhập máy chủ tiểu đoàn
+        </a>
+      </p>
     </div>
   );
 }

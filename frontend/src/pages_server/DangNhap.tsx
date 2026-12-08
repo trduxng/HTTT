@@ -1,6 +1,6 @@
 /** Trang đăng nhập (mục 5A.1): đứng riêng, không nằm trong thực đơn. */
 import { useEffect, useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { api, LoiApi } from "../shared/api";
 import { useAuth } from "../shared/auth";
@@ -80,6 +80,11 @@ export default function DangNhap() {
         )}
         <p className="mt-5 text-sm text-slate-600">Học viên đăng nhập bằng mã học viên.</p>
         <p className="text-sm text-slate-600">Quên mật khẩu: liên hệ quản trị Phòng Đào tạo.</p>
+        <div className="mt-5 border-t border-slate-200 pt-4">
+          <Link to="/ban-cham" className="text-sm font-medium text-blue-800 hover:underline">
+            Mở chế độ bàn chấm (giám khảo chấm ngoại tuyến) →
+          </Link>
+        </div>
       </form>
     </div>
   );
