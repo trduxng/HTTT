@@ -4,10 +4,13 @@
  */
 import { Router } from "express";
 
+import { todayIso } from "../../core/audit.js";
 import { requireAuth, requireQuyen } from "../../core/auth.js";
 import { getDb } from "../../core/db.js";
+import { phamVi } from "../../core/config.js";
 import { ApiError } from "../../core/errors.js";
 import { inMB03 } from "./in_mb03.js";
+import { diemHieuLuc } from "./phuc_tra.js";
 import { danhSach, duyetKetQua, phieuGoc, tinhKetQua, tomTat } from "./service.js";
 
 const chuoi = (x: unknown) => (typeof x === "string" && x.trim() ? x.trim() : undefined);
@@ -56,13 +59,47 @@ export function m05KetQua(): Router {
       .get(soKH, nd.maHV) as { soPhieu: string | null } & Record<string, unknown>;
     const dongTac = db
       .prepare(
-        `SELECT dt.ThuTu AS thuTu, dt.TenDT AS tenDT, dt.DiemToiDa AS diemToiDa, ct.Diem AS diem, l.TenLoi AS loiChinh
+        `SELECT dt.MaDT AS maDT, dt.ThuTu AS thuTu, dt.TenDT AS tenDT, dt.DiemToiDa AS diemToiDa, ct.Diem AS diem, l.TenLoi AS loiChinh
            FROM DONGTAC dt LEFT JOIN CT_PHIEUCHAM ct ON ct.MaDT = dt.MaDT AND ct.SoPhieu = ?
            LEFT JOIN LOIDONGTAC l ON l.MaLoi = ct.MaLoi ORDER BY dt.ThuTu`,
       )
-      .all(ketQua.soPhieu);
+      .all(ketQua.soPhieu) as Array<{ maDT: string; diem: number | null } & Record<string, unknown>>;
     const { soPhieu: _bo, ...kq } = ketQua;
-    res.json({ hocVien: hv, dsDot, ketQua: { ...kq, dongTac } });
+    if (phamVi() !== "day-du") {
+      res.json({ hocVien: hv, dsDot, ketQua: { ...kq, dongTac: dongTac.map(({ maDT: _m, ...d }) => d) } });
+      return;
+    }
+    // Bật day-du (PR-10): điểm sau phúc tra, trạng thái phúc tra từng động tác, hạn nộp đơn.
+    const hieuLuc = diemHieuLuc(db, soKH, nd.maHV);
+    const don = new Map(
+      (db
+        .prepare(
+          `SELECT ct.MaDT, d.TrangThai, ptl.KetLuan FROM CT_DONPHUCTRA ct JOIN DONPHUCTRA d ON d.SoDon = ct.SoDon
+             LEFT JOIN PHIEUTRALOI ptl ON ptl.SoDon = d.SoDon
+            WHERE d.SoKH = ? AND d.MaHV = ? AND d.TrangThai IN ('Chờ phúc tra', 'Đã xử lý')`,
+        )
+        .all(soKH, nd.maHV) as Array<{ MaDT: string; TrangThai: string; KetLuan: string | null }>).map((r) => [r.MaDT, r]),
+    );
+    const han = (db.prepare("SELECT HanPhucTra FROM KEHOACH WHERE SoKH = ?").get(soKH) as { HanPhucTra: string }).HanPhucTra;
+    const conHan = todayIso() <= han;
+    res.json({
+      hocVien: hv,
+      dsDot,
+      phucTra: { hanPhucTra: han, conHan },
+      ketQua: {
+        ...kq,
+        dongTac: dongTac.map((d) => {
+          const x = don.get(d.maDT);
+          const moi = hieuLuc.get(d.maDT);
+          return {
+            ...d,
+            diemSauPhucTra: moi !== undefined && moi !== d.diem ? moi : null,
+            phucTra: x ? (x.TrangThai === "Đã xử lý" ? (x.KetLuan ?? "Đã xử lý") : "Chờ phúc tra") : null,
+            coTheDeNghi: conHan && !x && d.diem !== null,
+          };
+        }),
+      },
+    });
   });
 
   r.post("/ket-qua/tinh", requireAuth, requireQuyen("KETQUA.TINH"), (req, res) => {

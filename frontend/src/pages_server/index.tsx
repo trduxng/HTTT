@@ -13,6 +13,7 @@ import DotKiemTra from "./dot-kiem-tra";
 import GiamSat from "./giam-sat";
 import KetQua from "./ket-qua";
 import KetQuaCuaToi from "./ket-qua-cua-toi";
+import PhucTra from "./phuc-tra";
 import QuanTri from "./quan-tri";
 import TongQuan from "./tong-quan";
 
@@ -23,7 +24,7 @@ const MAN: Record<string, ReactNode> = {
   "/giam-sat": <GiamSat />,
   "/ket-qua": <KetQua />,
   "/ket-qua-cua-toi": <KetQuaCuaToi />,
-  "/phuc-tra": <ChuaLam tieuDe="Xét đơn phúc tra" maBaoCao="MH02" pr="PR-10" nguoi="Lương" />,
+  "/phuc-tra": <PhucTra />,
   "/luyen-tap": <ChuaLam tieuDe="Luyện tập" maBaoCao="MB06 · MB07" pr="PR-11" nguoi="Dũng" />,
   "/bao-cao": <ChuaLam tieuDe="Báo cáo" maBaoCao="MB08 · MB09" pr="PR-12" nguoi="Lương" />,
   "/bang-dieu-khien": <ChuaLam tieuDe="Bảng điều khiển" maBaoCao="MH03" pr="PR-12" nguoi="Lương" />,
