@@ -11,7 +11,8 @@
     "start": "tsx src/index.ts",
     "seed": "tsx src/seed/seed_data.ts",
     "lint": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "phuc-hoi": "tsx src/scripts/phuc_hoi.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

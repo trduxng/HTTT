@@ -13,6 +13,7 @@ import DotKiemTra from "./dot-kiem-tra";
 import GiamSat from "./giam-sat";
 import KetQua from "./ket-qua";
 import KetQuaCuaToi from "./ket-qua-cua-toi";
+import QuanTri from "./quan-tri";
 import TongQuan from "./tong-quan";
 
 const MAN: Record<string, ReactNode> = {
@@ -26,7 +27,7 @@ const MAN: Record<string, ReactNode> = {
   "/luyen-tap": <ChuaLam tieuDe="Luyện tập" maBaoCao="MB06 · MB07" pr="PR-11" nguoi="Dũng" />,
   "/bao-cao": <ChuaLam tieuDe="Báo cáo" maBaoCao="MB08 · MB09" pr="PR-12" nguoi="Lương" />,
   "/bang-dieu-khien": <ChuaLam tieuDe="Bảng điều khiển" maBaoCao="MH03" pr="PR-12" nguoi="Lương" />,
-  "/quan-tri": <ChuaLam tieuDe="Quản trị" pr="PR-08" nguoi="Lương" />,
+  "/quan-tri": <QuanTri />,
 };
 
 function TrangDuocBaoVe() {

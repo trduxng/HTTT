@@ -7,6 +7,7 @@ import { applyScope, type NguoiDungPhien } from "../../core/auth.js";
 import { phamVi } from "../../core/config.js";
 import type { Db } from "../../core/db.js";
 import { khongTimThay } from "../../core/errors.js";
+import { lanCuoi } from "../m08_admin/service.js";
 
 export type BienThe = "troly" | "chihuy" | "bgd" | "khoa";
 export type TrangThaiBuoc = "xong" | "dang" | "chua";
@@ -239,8 +240,7 @@ function heThong(db: Db) {
   const motNgay = nowIso(new Date(Date.now() - 24 * 3600_000));
   const bay = nowIso();
   return {
-    saoLuuCuoi: null as string | null, // PR-08
-    quetToanVenCuoi: null as string | null, // PR-08
+    ...lanCuoi(db),
     dangNhapThatBai24h: n(db, "SELECT COUNT(*) n FROM NHATKY_TRUYCAP WHERE HanhDong = 'DANG_NHAP' AND KetQua = 'Thất bại' AND ThoiDiem >= ?", motNgay),
     taiKhoanKhoa: n(db, "SELECT COUNT(*) n FROM NGUOIDUNG WHERE TrangThai = 'Khoá' OR (KhoaDen IS NOT NULL AND KhoaDen > ?)", bay),
   };
