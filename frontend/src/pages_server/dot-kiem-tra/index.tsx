@@ -6,6 +6,7 @@
  * - Ẩn hoàn toàn phần chỉ thiết kế (lịch theo đơn vị, chỉ tiêu) khi ở chế độ thử nghiệm.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 
 import { api, LoiApi } from "../../shared/api";
 import { RoleGate, useAuth } from "../../shared/auth";
@@ -357,11 +358,15 @@ export default function DotKiemTra() {
   };
 
   return (
-    <div className="chi-in-mb01 space-y-4">
-      {/* Văn bản MB01: ẩn trên màn hình, chỉ hiện khi in (các phần còn lại bị ẩn khi in). */}
-      <div className="trang-mb01 hidden print:block">
-        <VanBanMB01 d={duLieuIn} />
-      </div>
+    <div className="space-y-4">
+      {/* Văn bản MB01 gắn thẳng vào <body>: ẩn trên màn hình; khi in thì chỉ in văn bản này, ẩn toàn bộ ứng dụng
+          (tránh thừa trang do khung giao diện). */}
+      {createPortal(
+        <div className="trang-mb01 hidden print:block">
+          <VanBanMB01 d={duLieuIn} />
+        </div>,
+        document.body,
+      )}
       <PageHeader
         tieuDe="Đợt kiểm tra"
         moTa="Lập kế hoạch kiểm tra điều lệnh và phân công 4 bàn chấm"
