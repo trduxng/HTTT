@@ -89,6 +89,18 @@ const MAU_TRANG_THAI: Record<TrangThaiDS, MauTrangThai> = {
   "Chưa gửi": "xam",
 };
 
+type PhanChiaBan = {
+  maBan: string;
+  maBai: string;
+  tenBai: string;
+  coLich: boolean;
+  daiDoi: Array<{ maDV: string; tenDV: string; ngayKT: string; buoi: string; soHV: number }>;
+  soHocVien: number;
+};
+type PhanChiaResponse = { soKH: string; coLich: boolean; ban: PhanChiaBan[]; daiDoiChuaCoBan: string[] };
+
+const ngayNgan = (iso: string) => (iso && iso.length >= 10 ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : iso);
+
 export default function DanhSach() {
   const { co } = useAuth();
   const laTroLy = co("DANHSACH.CHOT");
@@ -119,6 +131,24 @@ export default function DanhSach() {
   const [moXuatGoi, setMoXuatGoi] = useState(false);
   const [maBanXuat, setMaBanXuat] = useState("BAN01");
   const [dangXuatGoi, setDangXuatGoi] = useState(false);
+  const [phanChia, setPhanChia] = useState<PhanChiaResponse | null>(null);
+
+  // Xem trước cách chia học viên cho từng bàn khi mở hộp thoại xuất gói
+  useEffect(() => {
+    if (!moXuatGoi || !soKH) return;
+    let huy = false;
+    setPhanChia(null);
+    api<PhanChiaResponse>(`/desk/package-preview?soKH=${encodeURIComponent(soKH)}`)
+      .then((res) => {
+        if (!huy) setPhanChia(res);
+      })
+      .catch(() => {
+        if (!huy) setPhanChia(null);
+      });
+    return () => {
+      huy = true;
+    };
+  }, [moXuatGoi, soKH]);
 
   // Nạp danh sách đợt & bàn chấm
   useEffect(() => {
@@ -611,22 +641,67 @@ export default function DanhSach() {
       >
         <div className="space-y-3 text-sm text-slate-700">
           <p>
-            Gói JSON chứa danh sách học viên dự kiểm tra (không chứa ngày sinh), 7 động tác, 28 lỗi, tài khoản giám khảo
-            đã băm và mã băm SHA-256 toàn gói để nạp ngoại tuyến tại <strong>BC-0 Mở bàn</strong>.
+            Mỗi bàn nhận một gói JSON riêng: học viên của các đại đội kiểm tra tại bãi đặt bàn (theo lịch kiểm tra của đợt,
+            không chứa ngày sinh), bộ đề thi, lỗi động tác, tài khoản giám khảo đã băm và mã băm SHA-256 toàn gói để nạp
+            ngoại tuyến tại <strong>BC-0 Mở bàn</strong>.
+          </p>
+          <O nhan="Chọn bàn chấm">
+            <select value={maBanXuat} onChange={(e) => setMaBanXuat(e.target.value)} className={kieuInput}>
+              {(phanChia?.ban ?? dsBan.map((b) => ({ maBan: b.maBan, tenBai: b.tenBai, soHocVien: -1 }))).map((b) => (
+                <option key={b.maBan} value={b.maBan}>
+                  {b.maBan} · {b.tenBai}
+                  {b.soHocVien >= 0 ? ` · ${b.soHocVien} học viên` : ""}
+                </option>
+              ))}
+            </select>
+          </O>
+          {phanChia && (
+            <div className="overflow-x-auto rounded-lg border border-slate-200">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th className="px-2 py-1.5">Bàn</th>
+                    <th className="px-2 py-1.5">Bãi</th>
+                    <th className="px-2 py-1.5">Đại đội kiểm tra tại bãi (lịch)</th>
+                    <th className="px-2 py-1.5 text-right">Học viên</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {phanChia.ban.map((b) => (
+                    <tr
+                      key={b.maBan}
+                      onClick={() => setMaBanXuat(b.maBan)}
+                      className={`cursor-pointer border-t border-slate-100 ${b.maBan === maBanXuat ? "bg-emerald-50 font-semibold" : ""}`}
+                    >
+                      <td className="px-2 py-1.5">{b.maBan}</td>
+                      <td className="px-2 py-1.5">{b.tenBai}</td>
+                      <td className="px-2 py-1.5">
+                        {!b.coLich
+                          ? "Toàn tiểu đoàn (đợt chưa có lịch kiểm tra)"
+                          : b.daiDoi.length === 0
+                            ? "Không có đại đội nào"
+                            : b.daiDoi.map((d) => `${d.maDV} (${ngayNgan(d.ngayKT)} ${d.buoi.toLowerCase()})`).join(", ")}
+                      </td>
+                      <td className="px-2 py-1.5 text-right">{b.soHocVien}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {phanChia && phanChia.daiDoiChuaCoBan.length > 0 && (
+            <p className="rounded-md bg-amber-50 px-3 py-2 text-amber-900">
+              Đại đội {phanChia.daiDoiChuaCoBan.join(", ")} có lịch ở bãi chưa có bàn chấm nào, nên không nằm trong gói nào.
+            </p>
+          )}
+          <p className="text-xs text-slate-600">
+            Các bàn cùng bãi dùng chung danh sách; học viên lên bàn nào trống thì bàn đó chấm, trùng phiếu được báo xung đột
+            khi đồng bộ. Muốn đổi cách chia: sửa bãi của bàn hoặc lịch kiểm tra từng đại đội ở trang Đợt kiểm tra.
           </p>
           <p>
             Máy bàn chấm mở địa chỉ <code>/ban-cham</code> (hoặc liên kết “Mở chế độ bàn chấm” ở màn đăng nhập). Dùng nút{" "}
             <strong>Mở bàn chấm</strong> để mở ngay trên máy này: bàn đã được chọn sẵn và có thể tải gói trực tiếp từ máy chủ.
           </p>
-          <O nhan="Chọn bàn chấm">
-            <select value={maBanXuat} onChange={(e) => setMaBanXuat(e.target.value)} className={kieuInput}>
-              {dsBan.map((b) => (
-                <option key={b.maBan} value={b.maBan}>
-                  {b.maBan} · {b.tenBai} ({b.diaDiem})
-                </option>
-              ))}
-            </select>
-          </O>
         </div>
       </Dialog>
     </div>
