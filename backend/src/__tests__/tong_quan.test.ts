@@ -113,7 +113,8 @@ describe("Kết quả của tôi (MC-5)", () => {
     expect(r.status).toBe(200);
     expect(r.body.hocVien.maHV).toBe("HV0002");
     expect(r.body.ketQua.soKH).toBe("KH2502");
-    expect(r.body.ketQua.dongTac).toHaveLength(7);
+    expect(r.body.ketQua.dongTac.length).toBeGreaterThanOrEqual(4);
+    expect(r.body.ketQua.dongTac.length).toBeLessThanOrEqual(7);
   });
 
   it("cán bộ không dùng được trang của học viên", async () => {

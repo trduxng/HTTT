@@ -506,7 +506,12 @@ export function phucTraRouter(): Router {
           const diemSau = new Map(diemCuMap);
           for (const c of dsChamLai) diemSau.set(c.maDT, c.diemMoi);
           const vals = [...diemSau.values()];
-          diemTBMoi = Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100;
+          const tongMax = [...diemSau.keys()].reduce((s, k) => s + (maxDiemMap.get(k) ?? 0), 0);
+          const tongDiem = vals.reduce((a, b) => a + b, 0);
+          diemTBMoi =
+            tongMax > 0 && tongMax <= 10.01
+              ? Math.round(tongDiem * 100) / 100
+              : Math.round((tongDiem / vals.length) * 100) / 100;
           maXLMoi = timXepLoai(db, diemTBMoi);
           const phaiKTLaiMoi = maXLMoi === "XL04" ? "C" : "K";
 

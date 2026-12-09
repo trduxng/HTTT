@@ -24,8 +24,8 @@ describe("Khung dự án (6.0)", () => {
     expect(n("SELECT COUNT(*) n FROM HOCVIEN")).toBe(450);
     const daiDoi = t.db.prepare("SELECT d.MaDVCapTren c, COUNT(*) n FROM HOCVIEN h JOIN DONVI d ON d.MaDV = h.MaDV GROUP BY 1 ORDER BY 1").all();
     expect(daiDoi.map((r) => (r as { c: string }).c)).toEqual(["c1", "c2", "c3", "c4", "c5", "c6"]);
-    expect(n("SELECT COUNT(*) n FROM DONGTAC")).toBe(7);
-    expect(n("SELECT COUNT(*) n FROM LOIDONGTAC")).toBe(28);
+    expect(n("SELECT COUNT(*) n FROM DONGTAC")).toBe(40);
+    expect(n("SELECT COUNT(*) n FROM LOIDONGTAC")).toBe(140);
     expect(t.db.prepare("SELECT group_concat(MaBan) g FROM BANCHAM").get()).toEqual({ g: "BAN01,BAN02,BAN03,BAN04" });
     expect(n("SELECT COUNT(*) n FROM KEHOACH WHERE SoKH = 'KH2601'")).toBe(1);
   });

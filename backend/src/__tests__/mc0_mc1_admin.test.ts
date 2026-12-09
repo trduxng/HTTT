@@ -47,45 +47,54 @@ afterAll(() => {
 
 describe("PR-02 (MC-1): Đợt kiểm tra và phân công 4 bàn chấm", () => {
   it("Trợ lý lập đợt kiểm tra mới, phân công 4 bàn chấm, cập nhật và ghi NHATKY_THAYDOI", async () => {
+    const cu = process.env.HTTT_PHAM_VI;
+    process.env.HTTT_PHAM_VI = "thu-nghiem";
+    try {
+      const troLy = await dangNhap("troly", "12345678");
+
+      const ds0 = await troLy.get("/api/ke-hoach");
+      expect(ds0.status).toBe(200);
+      expect(ds0.body.danhSach.length).toBeGreaterThanOrEqual(2);
+      expect(ds0.body.phamVi).toBe("thu-nghiem");
+
+      const tao = await troLy.post("/api/ke-hoach").send({
+        soKH: "KH2602",
+        namHoc: "2026-2027",
+        dotKT: 2,
+        tuNgay: "2027-01-10",
+        denNgay: "2027-01-11",
+        hanPhucTra: "2027-01-18",
+        phanCongBan: [
+          { maBan: "BAN01", maBai: "BAI02", maCBGiamKhao: "CB101", maCBToTruong: "CB201" },
+          { maBan: "BAN02", maBai: "BAI01", maCBGiamKhao: "CB102", maCBToTruong: "CB202" },
+          { maBan: "BAN03", maBai: "BAI02", maCBGiamKhao: "CB103", maCBToTruong: "CB203" },
+          { maBan: "BAN04", maBai: "BAI01", maCBGiamKhao: "CB104", maCBToTruong: "CB204" },
+        ],
+      });
+      expect(tao.status).toBe(201);
+      expect(tao.body.soKH).toBe("KH2602");
+      expect(tao.body.phanCongBan).toHaveLength(4);
+      expect(tao.body.phanCongBan.find((b: { maBan: string }) => b.maBan === "BAN01").maBai).toBe("BAI02");
+      expect(tao.body.phanCongBan.find((b: { maBan: string }) => b.maBan === "BAN01").maCBGiamKhao).toBe("CB101");
+      expect(tao.body.lichKiemTra).toBeUndefined(); // ẩn ở chế độ thu-nghiem
+
+      const sua = await troLy.put("/api/ke-hoach/KH2602").send({
+        namHoc: "2026-2027",
+        dotKT: 2,
+        tuNgay: "2027-01-12",
+        denNgay: "2027-01-13",
+        hanPhucTra: "2027-01-20",
+        phanCongBan: [{ maBan: "BAN01", maBai: "BAI01", maCBGiamKhao: "CB105", maCBToTruong: "CB201" }],
+      });
+      expect(sua.status).toBe(200);
+      expect(sua.body.tuNgay).toBe("2027-01-12");
+      expect(sua.body.phanCongBan.find((b: { maBan: string }) => b.maBan === "BAN01").maCBGiamKhao).toBe("CB105");
+    } finally {
+      if (cu === undefined) delete process.env.HTTT_PHAM_VI;
+      else process.env.HTTT_PHAM_VI = cu;
+    }
+
     const troLy = await dangNhap("troly", "12345678");
-
-    const ds0 = await troLy.get("/api/ke-hoach");
-    expect(ds0.status).toBe(200);
-    expect(ds0.body.danhSach.length).toBeGreaterThanOrEqual(2);
-    expect(ds0.body.phamVi).toBe("thu-nghiem");
-
-    const tao = await troLy.post("/api/ke-hoach").send({
-      soKH: "KH2602",
-      namHoc: "2026-2027",
-      dotKT: 2,
-      tuNgay: "2027-01-10",
-      denNgay: "2027-01-11",
-      hanPhucTra: "2027-01-18",
-      phanCongBan: [
-        { maBan: "BAN01", maBai: "BAI02", maCBGiamKhao: "CB101", maCBToTruong: "CB201" },
-        { maBan: "BAN02", maBai: "BAI01", maCBGiamKhao: "CB102", maCBToTruong: "CB202" },
-        { maBan: "BAN03", maBai: "BAI02", maCBGiamKhao: "CB103", maCBToTruong: "CB203" },
-        { maBan: "BAN04", maBai: "BAI01", maCBGiamKhao: "CB104", maCBToTruong: "CB204" },
-      ],
-    });
-    expect(tao.status).toBe(201);
-    expect(tao.body.soKH).toBe("KH2602");
-    expect(tao.body.phanCongBan).toHaveLength(4);
-    expect(tao.body.phanCongBan.find((b: { maBan: string }) => b.maBan === "BAN01").maBai).toBe("BAI02");
-    expect(tao.body.phanCongBan.find((b: { maBan: string }) => b.maBan === "BAN01").maCBGiamKhao).toBe("CB101");
-    expect(tao.body.lichKiemTra).toBeUndefined(); // ẩn ở chế độ thu-nghiem
-
-    const sua = await troLy.put("/api/ke-hoach/KH2602").send({
-      namHoc: "2026-2027",
-      dotKT: 2,
-      tuNgay: "2027-01-12",
-      denNgay: "2027-01-13",
-      hanPhucTra: "2027-01-20",
-      phanCongBan: [{ maBan: "BAN01", maBai: "BAI01", maCBGiamKhao: "CB105", maCBToTruong: "CB201" }],
-    });
-    expect(sua.status).toBe(200);
-    expect(sua.body.tuNgay).toBe("2027-01-12");
-    expect(sua.body.phanCongBan.find((b: { maBan: string }) => b.maBan === "BAN01").maCBGiamKhao).toBe("CB105");
 
     // Ràng buộc ngày và tổ trưởng khác giám khảo
     const saiNgay = await troLy.post("/api/ke-hoach").send({
@@ -249,11 +258,19 @@ describe("PR-08 (MC-0 Thẻ 2 & 3): Tài khoản, nhật ký, chuỗi băm, sao 
       .all() as Array<{ name: string; sql: string }>;
 
     for (const t of trgs) db.exec(`DROP TRIGGER ${t.name}`);
-    const ctCu = db.prepare("SELECT MaDT, Diem FROM CT_PHIEUCHAM WHERE SoPhieu = ? ORDER BY MaDT LIMIT 1").get(pc.SoPhieu) as {
+    const ctCu = db
+      .prepare(
+        `SELECT ct.MaDT, ct.Diem, dt.DiemToiDa
+           FROM CT_PHIEUCHAM ct
+           JOIN DONGTAC dt ON dt.MaDT = ct.MaDT
+          WHERE ct.SoPhieu = ? ORDER BY ct.MaDT LIMIT 1`,
+      )
+      .get(pc.SoPhieu) as {
       MaDT: string;
       Diem: number;
+      DiemToiDa: number;
     };
-    const diemGia = ctCu.Diem >= 9 ? 5 : 9.5;
+    const diemGia = ctCu.Diem >= ctCu.DiemToiDa * 0.5 ? 0 : ctCu.DiemToiDa;
     db.prepare("UPDATE CT_PHIEUCHAM SET Diem = ? WHERE SoPhieu = ? AND MaDT = ?").run(diemGia, pc.SoPhieu, ctCu.MaDT);
     db.prepare("UPDATE KETQUA SET DiemTB = ? WHERE SoKH = ? AND MaHV = ?").run(kq.DiemTB >= 9 ? 4.5 : 9.9, kq.SoKH, kq.MaHV);
     for (const t of trgs) db.exec(t.sql);

@@ -96,6 +96,7 @@ describe("Giai đoạn 2 — Luyện tập MB06/MB07 (PR-11)", () => {
     expect(soPDK).toMatch(/^PDK/);
 
     // 4. Giám khảo (VT02) lập MB07 nhận xét lỗi động tác cho học viên đó
+    const maLoiMau = (db.prepare("SELECT MaLoi FROM LOIDONGTAC ORDER BY MaLoi LIMIT 1").get() as { MaLoi: string }).MaLoi;
     const taoMB07 = await request(app)
       .post("/api/luyen-tap/nhan-xet")
       .set("Cookie", cookieGK)
@@ -105,7 +106,7 @@ describe("Giai đoạn 2 — Luyện tập MB06/MB07 (PR-11)", () => {
         ketQuaSauBuoi: "Cần luyện tập tiếp",
         chiTiet: [
           {
-            maLoi: "L41",
+            maLoi: maLoiMau,
             mucDo: "Trung bình",
             huongKhacPhuc: "Tập đánh tay đúng độ cao theo nhịp đếm 1-2",
           },
@@ -121,7 +122,7 @@ describe("Giai đoạn 2 — Luyện tập MB06/MB07 (PR-11)", () => {
     expect(cuaToi.body.maHV).toBe(hvC3.MaHV);
     expect(cuaToi.body.phieuNhanXet).toHaveLength(1);
     expect(cuaToi.body.phieuNhanXet[0].soPDK).toBe(soPDK);
-    expect(cuaToi.body.phieuNhanXet[0].chiTiet[0].maLoi).toBe("L41");
+    expect(cuaToi.body.phieuNhanXet[0].chiTiet[0].maLoi).toBe(maLoiMau);
 
     // Học viên khác không thấy phiếu của hvC3
     const cookieHVKhac = await dangNhap("HV0001", "12345678");

@@ -22,6 +22,7 @@ export type PhieuChamRecord = {
   LanKT: 1 | 2;
   MaCB: string;
   MaBai: string;
+  MaDe?: string | null;
   NgayCham: string;
   TrangThai: "Chưa xác nhận" | "Đã xác nhận" | "Xung đột" | "Vắng có lý do";
   MaCBXacNhan: string | null;

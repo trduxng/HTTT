@@ -45,16 +45,22 @@ function taoPhieuCham(opts: {
   diemMoiDongTac: number;
   thoiDiemXacNhan: string;
 }) {
-  const dongTacs = ["DT01", "DT02", "DT03", "DT04", "DT05", "DT06", "DT07"];
-  const diemPairs: Array<[string, number]> = dongTacs.map((dt) => [dt, opts.diemMoiDongTac]);
+  const mucDe1: Array<[string, number]> = [
+    ["DE01_1", 1],
+    ["DE01_2", 3],
+    ["DE01_3", 2],
+    ["DE01_4", 4],
+  ];
+  const tyLe = opts.diemMoiDongTac / 10;
+  const diemPairs: Array<[string, number]> = mucDe1.map(([dt, max]) => [dt, Math.round(max * tyLe * 100) / 100]);
   const mkt = maKiemTraPhieu(opts.soPhieu, opts.soKH, opts.maHV, 1, diemPairs, "Đã xác nhận");
 
   db.transaction(() => {
     db.prepare(
       `INSERT INTO PHIEUCHAM (
-         SoPhieu, SoKH, MaHV, LanKT, MaCB, MaBai, NgayCham, TrangThai,
+         SoPhieu, SoKH, MaHV, LanKT, MaCB, MaBai, MaDe, NgayCham, TrangThai,
          MaCBXacNhan, MaBan, DaDongBo, ThoiDiemXacNhan, MaKiemTra, NguonCham, NguoiTao, ThoiDiemTao
-       ) VALUES (?, ?, ?, 1, ?, 'BAI01', '2026-12-08', ?, ?, ?, 1, ?, ?, 'GK', ?, ?)`,
+       ) VALUES (?, ?, ?, 1, ?, 'BAI01', 'DE01', '2026-12-08', ?, ?, ?, 1, ?, ?, 'GK', ?, ?)`,
     ).run(
       opts.soPhieu,
       opts.soKH,
@@ -155,6 +161,8 @@ describe("PR-06 (MC-3): Giám sát bàn chấm và xử lý xung đột", () => 
     expect(ban1.trangThai).toBe("Trực tuyến");
     expect(ban2.trangThai).toBe("Mất kết nối");
     expect(ban2.quaHanTinHieu).toBe(true);
+    const ban2Db = db.prepare("SELECT TrangThai FROM BANCHAM WHERE MaBan = 'BAN02'").get() as { TrangThai: string };
+    expect(ban2Db.TrangThai).toBe("Mất kết nối");
 
     expect(res.body.phieuXungDot).toHaveLength(1);
     expect(res.body.phieuXungDot[0].soPhieu).toBe("PC-TEST-01-XD");
@@ -231,7 +239,7 @@ describe("PR-07 (MC-4, TH1, TH4): Tính ĐTB, duyệt MB03, trigger TH1 và phâ
     const hv2 = bang.body.danhSach.find((x: { maHV: string }) => x.maHV === "HV0146");
     expect(hv1.diemTB).toBe(8);
     expect(hv1.xepLoai).toBe("Khá");
-    expect(hv1.diem.DT01).toBe(8);
+    expect(hv1.diem.DE01_1).toBe(0.8);
     expect(hv2.diemTB).toBe(4);
     expect(hv2.xepLoai).toBe("Không đạt");
     expect(hv2.phaiKTLai).toBe("C");

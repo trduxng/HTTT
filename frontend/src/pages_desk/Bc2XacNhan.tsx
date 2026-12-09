@@ -49,6 +49,7 @@ export default function Bc2XacNhan({ goi, toTruong, phieuList, onCapNhat }: Prop
   const hvMap = useMemo(() => new Map(goi.hocVien.map((h) => [h.maHV, h])), [goi.hocVien]);
   const dtMap = useMemo(() => new Map(goi.dongTac.map((d) => [d.maDT, d])), [goi.dongTac]);
   const loiMap = useMemo(() => new Map(goi.loi.map((l) => [l.maLoi, l.tenLoi])), [goi.loi]);
+  const coNhieuDe = useMemo(() => new Set(goi.dongTac.map((d) => d.maDe).filter(Boolean)).size > 1, [goi.dongTac]);
 
   const phieuCho = useMemo(
     () => phieuList.filter((p) => p.SoKH === goi.soKH && p.TrangThai === "Chưa xác nhận"),
@@ -64,21 +65,29 @@ export default function Bc2XacNhan({ goi, toTruong, phieuList, onCapNhat }: Prop
           deskDb.CT_PHIEUCHAM.where("SoPhieu").equals(p.SoPhieu).toArray(),
           deskDb.MINHCHUNG.where("SoPhieu").equals(p.SoPhieu).first(),
         ]);
+        const maDe = p.MaDe || (cts[0] ? dtMap.get(cts[0].MaDT)?.maDe : undefined);
+        const soMucBatBuoc =
+          coNhieuDe && maDe ? goi.dongTac.filter((d) => d.maDe === maDe).length || 7 : goi.dongTac.length || 7;
         const canhBao: string[] = [];
-        if (p.LanKT === 1 && cts.length < 7) canhBao.push(`Thiếu điểm (${cts.length}/7 động tác)`);
-        if (p.LanKT === 2 && cts.length < 1) canhBao.push("Phiếu phúc tra chưa có động tác nào");
+        if (p.LanKT === 1 && cts.length < soMucBatBuoc) canhBao.push(`Thiếu điểm (${cts.length}/${soMucBatBuoc} mục)`);
+        if (p.LanKT === 2 && cts.length < 1) canhBao.push("Phiếu phúc tra chưa có mục nào");
         for (const ct of cts) {
           const dt = dtMap.get(ct.MaDT);
           if (dt && (ct.Diem < 0 || ct.Diem > dt.diemToiDa)) {
-            canhBao.push(`Động tác ${dt.thuTu} vượt thang (${ct.Diem}/${dt.diemToiDa})`);
+            canhBao.push(`Mục ${dt.thuTu} vượt thang (${ct.Diem}/${dt.diemToiDa})`);
           }
         }
         if (!mc) canhBao.push("Chưa có ảnh phiếu giấy");
         if (p.MaCB === toTruong.maCB) canhBao.push("Tổ trưởng không tự xác nhận phiếu mình chấm");
 
+        const tongDiem = cts.reduce((s, c) => s + c.Diem, 0);
+        const tongMax = cts.reduce((s, c) => s + (dtMap.get(c.MaDT)?.diemToiDa ?? 0), 0);
         const diemTB =
           cts.length > 0
-            ? (Math.round((cts.reduce((s, c) => s + c.Diem, 0) / cts.length) * 100) / 100).toFixed(2)
+            ? (tongMax > 0 && tongMax <= 10.01
+                ? Math.round(tongDiem * 100) / 100
+                : Math.round((tongDiem / cts.length) * 100) / 100
+              ).toFixed(2)
             : "—";
         kq.push({ phieu: p, chiTiet: cts, minhChung: mc, canhBao, diemTB });
       }
@@ -327,26 +336,42 @@ export default function Bc2XacNhan({ goi, toTruong, phieuList, onCapNhat }: Prop
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <h3 className="mb-2 text-base font-bold text-slate-950">Điểm 7 động tác (ĐTB: {phieuDangXem.diemTB})</h3>
-                  <ul className="space-y-1.5 text-base">
-                    {goi.dongTac.map((dt) => {
-                      const ct = phieuDangXem.chiTiet.find((c) => c.MaDT === dt.maDT);
-                      return (
-                        <li
-                          key={dt.maDT}
-                          className="flex items-center justify-between rounded border border-slate-200 px-3 py-1.5"
-                        >
-                          <span className="font-medium text-slate-900">
-                            {dt.thuTu}. {dt.tenDT}
-                            {ct?.MaLoi && (
-                              <span className="ml-1 text-sm text-amber-900">({loiMap.get(ct.MaLoi) ?? ct.MaLoi})</span>
-                            )}
-                          </span>
-                          <span className="font-bold tabular-nums text-[#084429]">{ct ? ct.Diem : "Thiếu"}</span>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  {(() => {
+                    const maDeXem =
+                      phieuDangXem.phieu.MaDe ||
+                      (phieuDangXem.chiTiet[0] ? dtMap.get(phieuDangXem.chiTiet[0].MaDT)?.maDe : undefined);
+                    const dsMucXem =
+                      coNhieuDe && maDeXem ? goi.dongTac.filter((d) => d.maDe === maDeXem) : goi.dongTac;
+                    const tenDeXem = dsMucXem[0]?.tenDe || maDeXem;
+                    return (
+                      <>
+                        <h3 className="mb-2 text-base font-bold text-slate-950">
+                          {tenDeXem ? `${tenDeXem} — Tổng điểm: ${phieuDangXem.diemTB}` : `Điểm chi tiết (ĐTB: ${phieuDangXem.diemTB})`}
+                        </h3>
+                        <ul className="space-y-1.5 text-base">
+                          {dsMucXem.map((dt) => {
+                            const ct = phieuDangXem.chiTiet.find((c) => c.MaDT === dt.maDT);
+                            return (
+                              <li
+                                key={dt.maDT}
+                                className="flex items-center justify-between gap-2 rounded border border-slate-200 px-3 py-1.5"
+                              >
+                                <span className="font-medium text-slate-900">
+                                  {dt.thuTu}. {dt.tenDT}
+                                  {ct?.MaLoi && (
+                                    <span className="ml-1 text-sm text-amber-900">({loiMap.get(ct.MaLoi) ?? ct.MaLoi})</span>
+                                  )}
+                                </span>
+                                <span className="whitespace-nowrap font-bold tabular-nums text-[#084429]">
+                                  {ct ? `${ct.Diem}/${dt.diemToiDa}` : "Thiếu"}
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </>
+                    );
+                  })()}
                 </div>
 
                 <div>

@@ -20,10 +20,24 @@ type Props = {
 };
 
 type DuLieuNhap = {
+  maDe?: string;
   diemMap: Record<string, number | undefined>;
   loiMap: Record<string, string>;
   anh?: AnhDaNen | null;
 };
+
+function taoNutDiem(max: number): number[] {
+  if (max <= 0.5) return [0, 0.25, 0.5].filter((v) => v <= max);
+  if (max <= 2) {
+    const kq: number[] = [];
+    for (let v = 0; v <= max + 0.001; v += 0.5) kq.push(Math.round(v * 100) / 100);
+    return kq;
+  }
+  const kq: number[] = [];
+  for (let v = 0; v <= Math.floor(max); v += 1) kq.push(v);
+  if (kq[kq.length - 1] !== max) kq.push(max);
+  return kq;
+}
 
 const TIEN_TO_NHAP = "httt_bc1_nhap";
 
@@ -44,9 +58,10 @@ function docNhap(khoa: string): DuLieuNhap | null {
 
 function ghiNhap(khoa: string, data: DuLieuNhap): void {
   const coDuLieu =
-    Object.values(data.diemMap).some((v) => typeof v === "number" && !Number.isNaN(v)) ||
-    Object.values(data.loiMap).some(Boolean) ||
-    Boolean(data.anh);
+      Object.values(data.diemMap).some((v) => typeof v === "number" && !Number.isNaN(v)) ||
+      Object.values(data.loiMap).some(Boolean) ||
+      Boolean(data.anh) ||
+      Boolean(data.maDe);
   try {
     if (!coDuLieu) {
       localStorage.removeItem(khoa);
@@ -77,10 +92,21 @@ function taoSoPhieu(soKH: string, maBan: string, maHV: string, lanKT: number): s
 }
 
 export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Props) {
+  const dsDeThi = useMemo(() => {
+    if (goi.deThi && goi.deThi.length > 0) return goi.deThi;
+    const map = new Map<string, string>();
+    for (const dt of goi.dongTac) {
+      if (dt.maDe) map.set(dt.maDe, dt.tenDe || dt.maDe);
+    }
+    if (map.size > 0) return [...map.entries()].map(([maDe, tenDe]) => ({ maDe, tenDe }));
+    return [];
+  }, [goi.deThi, goi.dongTac]);
+
   const [lanKT, setLanKT] = useState<1 | 2>(1);
   const [tuKhoa, setTuKhoa] = useState("");
   const [chiChuaCham, setChiChuaCham] = useState(true);
   const [maHVChon, setMaHVChon] = useState<string>(goi.hocVien[0]?.maHV ?? "");
+  const [maDeChon, setMaDeChon] = useState<string>(dsDeThi[0]?.maDe ?? "DE01");
   const [diemMap, setDiemMap] = useState<Record<string, number | undefined>>({});
   const [loiMap, setLoiMap] = useState<Record<string, string>>({});
   const [anh, setAnh] = useState<AnhDaNen | null>(null);
@@ -129,9 +155,11 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
     nextDiem: Record<string, number | undefined>,
     nextLoi: Record<string, string>,
     nextAnh: AnhDaNen | null,
+    nextMaDe: string = maDeChon,
   ) => {
     if (!hvHienTai || daKhoa) return;
     ghiNhap(taoKhoaNhap(goi.soKH, goi.maBan, lanKT, hvHienTai.maHV), {
+      maDe: nextMaDe,
       diemMap: nextDiem,
       loiMap: nextLoi,
       anh: nextAnh,
@@ -158,6 +186,8 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
 
       const nhap = docNhap(taoKhoaNhap(goi.soKH, goi.maBan, lanKT, hvHienTai.maHV));
       if (!p) {
+        if (nhap?.maDe) setMaDeChon(nhap.maDe);
+        else if (dsDeThi.length > 0 && !dsDeThi.some((d) => d.maDe === maDeChon)) setMaDeChon(dsDeThi[0].maDe);
         setDiemMap(nhap?.diemMap ?? {});
         setLoiMap(nhap?.loiMap ?? {});
         setAnh(nhap?.anh ?? null);
@@ -169,8 +199,11 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
         deskDb.MINHCHUNG.where("SoPhieu").equals(p.SoPhieu).first(),
       ]);
       if (huy) return;
+      const maDeTuPhieu =
+        p.MaDe || (cts[0] ? goi.dongTac.find((d) => d.maDT === cts[0].MaDT)?.maDe : undefined);
       const khoaPhieu = p.TrangThai === "Đã xác nhận" || p.TrangThai === "Xung đột";
       if (!khoaPhieu && nhap) {
+        if (nhap.maDe || maDeTuPhieu) setMaDeChon(nhap.maDe ?? maDeTuPhieu!);
         setDiemMap(nhap.diemMap ?? {});
         setLoiMap(nhap.loiMap ?? {});
         setAnh(
@@ -187,6 +220,8 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
         );
         return;
       }
+
+      if (maDeTuPhieu) setMaDeChon(maDeTuPhieu);
 
       const dMap: Record<string, number | undefined> = {};
       const lMap: Record<string, string> = {};
@@ -224,24 +259,35 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
     return map;
   }, [goi.loi]);
 
+  const dongTacTheoDe = useMemo(
+    () => (dsDeThi.length > 0 ? goi.dongTac.filter((dt) => dt.maDe === maDeChon) : goi.dongTac),
+    [dsDeThi.length, goi.dongTac, maDeChon],
+  );
+
   const dongTacDaNhap = useMemo(
-    () => goi.dongTac.filter((dt) => diemMap[dt.maDT] !== undefined && !Number.isNaN(diemMap[dt.maDT])),
-    [goi.dongTac, diemMap],
+    () => dongTacTheoDe.filter((dt) => diemMap[dt.maDT] !== undefined && !Number.isNaN(diemMap[dt.maDT])),
+    [dongTacTheoDe, diemMap],
   );
 
   const dongTacThieu = useMemo(
-    () => goi.dongTac.filter((dt) => diemMap[dt.maDT] === undefined || Number.isNaN(diemMap[dt.maDT])),
-    [goi.dongTac, diemMap],
+    () => dongTacTheoDe.filter((dt) => diemMap[dt.maDT] === undefined || Number.isNaN(diemMap[dt.maDT])),
+    [dongTacTheoDe, diemMap],
   );
 
   const thieuDieuKienLuu = lanKT === 1 ? dongTacThieu.length > 0 : dongTacDaNhap.length === 0;
 
-  const diemTB = useMemo(() => {
-    const vals = goi.dongTac.map((dt) => diemMap[dt.maDT]).filter((v): v is number => typeof v === "number" && !Number.isNaN(v));
-    if (vals.length === 0) return null;
-    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
-    return (Math.round(avg * 100) / 100).toFixed(2);
-  }, [goi.dongTac, diemMap]);
+  const { diemTB, laTongDiem } = useMemo(() => {
+    const vals = dongTacTheoDe
+      .map((dt) => diemMap[dt.maDT])
+      .filter((v): v is number => typeof v === "number" && !Number.isNaN(v));
+    if (vals.length === 0) return { diemTB: null as string | null, laTongDiem: true };
+    const tongMax = dongTacTheoDe.reduce((s, d) => s + d.diemToiDa, 0);
+    const tong = vals.reduce((a, b) => a + b, 0);
+    if (tongMax > 0 && tongMax <= 10.01) {
+      return { diemTB: (Math.round(tong * 100) / 100).toFixed(2), laTongDiem: true };
+    }
+    return { diemTB: (Math.round((tong / vals.length) * 100) / 100).toFixed(2), laTongDiem: false };
+  }, [dongTacTheoDe, diemMap]);
 
   const datDiem = (maDT: string, giaTri: number, diemToiDa: number) => {
     if (daKhoa) return;
@@ -284,11 +330,12 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
   const luuPhieu = async () => {
     if (!hvHienTai || daKhoa) return;
     if (lanKT === 1 && dongTacThieu.length > 0) {
-      setCanhBao(`Còn thiếu điểm: ${dongTacThieu.map((d) => `Động tác ${d.thuTu}`).join(", ")}`);
+      const nhanMuc = dsDeThi.length > 0 ? "Mục" : "Động tác";
+      setCanhBao(`Còn thiếu điểm: ${dongTacThieu.map((d) => `${nhanMuc} ${d.thuTu}`).join(", ")}`);
       return;
     }
     if (lanKT === 2 && dongTacDaNhap.length === 0) {
-      setCanhBao("Chế độ chấm lại phúc tra cần nhập ít nhất 1 động tác");
+      setCanhBao("Chế độ chấm lại phúc tra cần nhập ít nhất 1 mục");
       return;
     }
     setDangLuu(true);
@@ -304,6 +351,7 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
         LanKT: lanKT,
         MaCB: giamKhao.maCB,
         MaBai: goi.maBai,
+        MaDe: dsDeThi.length > 0 ? maDeChon : null,
         NgayCham: ngayCham,
         TrangThai: "Chưa xác nhận",
         MaCBXacNhan: null,
@@ -315,7 +363,7 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
         LyDoVang: null,
       });
 
-      const dsLuu = lanKT === 1 ? goi.dongTac : dongTacDaNhap;
+      const dsLuu = lanKT === 1 ? dongTacTheoDe : dongTacDaNhap;
       await deskDb.transaction("rw", deskDb.PHIEUCHAM, deskDb.CT_PHIEUCHAM, deskDb.MINHCHUNG, async () => {
         await deskDb.PHIEUCHAM.put(record);
         await deskDb.CT_PHIEUCHAM.where("SoPhieu").equals(soPhieu).delete();
@@ -516,7 +564,7 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
                       <>
                         <span>·</span>
                         <span className="rounded-md bg-emerald-100 px-2.5 py-0.5 text-emerald-950">
-                          ĐTB tạm tính: {diemTB}
+                          {laTongDiem ? "Tổng điểm tạm tính" : "ĐTB tạm tính"}: {diemTB}
                         </span>
                       </>
                     )}
@@ -558,86 +606,146 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
               </div>
             )}
 
-            {/* 7 dòng động tác */}
+            {/* Bộ chọn đề thi (Đề 01 – Đề 10) */}
+            {dsDeThi.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-[#0B5D38]/30 bg-emerald-50/70 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-base font-bold text-slate-950">Đề kiểm tra:</span>
+                  <select
+                    aria-label="Chọn đề kiểm tra"
+                    disabled={daKhoa}
+                    value={maDeChon}
+                    onChange={(e) => {
+                      const nextDe = e.target.value;
+                      setMaDeChon(nextDe);
+                      capNhatNhap(diemMap, loiMap, anh, nextDe);
+                    }}
+                    className="min-h-[48px] rounded-lg border-2 border-slate-500 bg-white px-3 text-base font-bold text-slate-950 disabled:bg-slate-100"
+                  >
+                    {dsDeThi.map((de) => (
+                      <option key={de.maDe} value={de.maDe}>
+                        {de.tenDe}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  disabled={daKhoa || dsDeThi.length <= 1}
+                  onClick={() => {
+                    const idx = Math.floor(Math.random() * dsDeThi.length);
+                    const nextDe = dsDeThi[idx]?.maDe ?? maDeChon;
+                    setMaDeChon(nextDe);
+                    capNhatNhap(diemMap, loiMap, anh, nextDe);
+                  }}
+                  className="min-h-[48px] rounded-lg border-2 border-[#0B5D38] bg-white px-4 text-base font-bold text-[#084429] hover:bg-emerald-100 disabled:opacity-50"
+                >
+                  Bốc thăm đề
+                </button>
+              </div>
+            )}
+
+            {/* Danh sách câu hỏi & tiêu chí chấm điểm */}
             <div className="space-y-4">
-              {goi.dongTac.map((dt) => {
+              {dongTacTheoDe.map((dt, idx) => {
                 const diem = diemMap[dt.maDT];
                 const dsLoi = loiTheoDT.get(dt.maDT) ?? [];
-                const nutDiem = Array.from({ length: Math.floor(dt.diemToiDa) + 1 }, (_, i) => i);
+                const nutDiem = taoNutDiem(dt.diemToiDa);
+                const prev = idx > 0 ? dongTacTheoDe[idx - 1] : null;
+                const hienTieuDePhan = dt.phan && (!prev || prev.phan !== dt.phan);
                 return (
-                  <div key={dt.maDT} className="rounded-xl border-2 border-slate-300 bg-slate-50 p-4">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <div className="text-lg font-bold text-slate-950">
-                        {dt.thuTu}. {dt.tenDT}
+                  <div key={dt.maDT} className="space-y-2">
+                    {hienTieuDePhan && (
+                      <div className="rounded-lg border-l-4 border-[#0B5D38] bg-emerald-50 px-3 py-2 text-base font-bold text-[#072B1C]">
+                        {dt.phan}
+                        {dt.cauHoi && <div className="mt-0.5 text-sm font-normal text-slate-800">{dt.cauHoi}</div>}
                       </div>
-                      <div className="text-base font-semibold text-slate-800">Khẩu lệnh: {dt.khauLenh}</div>
-                    </div>
+                    )}
+                    <div className="rounded-xl border-2 border-slate-300 bg-slate-50 p-4">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <div className="text-lg font-bold text-slate-950">
+                          {dt.thuTu}. {dt.tenDT}{" "}
+                          <span className="text-base font-semibold text-[#084429]">(tối đa {dt.diemToiDa} đ)</span>
+                        </div>
+                        <div className="text-sm font-semibold text-slate-700">{dt.khauLenh}</div>
+                      </div>
+                      {dt.yeuCauKyThuat && (
+                        <details className="mt-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800">
+                          <summary className="cursor-pointer font-semibold text-[#084429]">
+                            Xem đáp án / yêu cầu kỹ thuật chi tiết
+                          </summary>
+                          <div className="mt-1.5 whitespace-pre-line leading-relaxed text-slate-800">
+                            {dt.yeuCauKyThuat}
+                          </div>
+                        </details>
+                      )}
 
-                    {/* Hàng nút chọn nhanh điểm >= 48px + ô điểm lẻ */}
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      {nutDiem.map((v) => {
-                        const chon = diem === v;
-                        return (
-                          <button
-                            key={v}
-                            type="button"
-                            disabled={daKhoa}
-                            onClick={() => datDiem(dt.maDT, v, dt.diemToiDa)}
-                            className={`min-h-[48px] min-w-[48px] rounded-lg border-2 text-lg font-bold transition-colors ${
-                              chon
-                                ? "border-[#072B1C] bg-[#0B5D38] text-white shadow-sm"
-                                : "border-slate-400 bg-white text-slate-950 hover:bg-emerald-50"
-                            } disabled:opacity-60`}
-                          >
-                            {v}
-                          </button>
-                        );
-                      })}
+                      {/* Hàng nút chọn nhanh điểm >= 48px + ô điểm lẻ */}
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        {nutDiem.map((v) => {
+                          const chon = diem === v;
+                          return (
+                            <button
+                              key={v}
+                              type="button"
+                              disabled={daKhoa}
+                              onClick={() => datDiem(dt.maDT, v, dt.diemToiDa)}
+                              className={`min-h-[48px] min-w-[48px] rounded-lg border-2 px-2 text-lg font-bold transition-colors ${
+                                chon
+                                  ? "border-[#072B1C] bg-[#0B5D38] text-white shadow-sm"
+                                  : "border-slate-400 bg-white text-slate-950 hover:bg-emerald-50"
+                              } disabled:opacity-60`}
+                            >
+                              {v}
+                            </button>
+                          );
+                        })}
 
-                      <input
-                        type="number"
-                        step="0.5"
-                        min={0}
-                        max={dt.diemToiDa}
-                        disabled={daKhoa}
-                        aria-label={`Điểm lẻ ${dt.tenDT}`}
-                        value={diem ?? ""}
-                        onChange={(e) => {
-                          if (e.target.value === "") {
-                            const next = { ...diemMap, [dt.maDT]: undefined };
-                            setDiemMap(next);
-                            capNhatNhap(next, loiMap, anh);
-                            return;
-                          }
-                          const n = Number(e.target.value);
-                          if (n > dt.diemToiDa || n < 0) {
-                            setCanhBao(`Điểm động tác ${dt.thuTu} không được vượt quá 0..${dt.diemToiDa}`);
-                            return;
-                          }
-                          datDiem(dt.maDT, n, dt.diemToiDa);
-                        }}
-                        placeholder="Lẻ"
-                        className="min-h-[48px] w-24 rounded-lg border-2 border-slate-500 bg-white px-3 text-center text-lg font-bold text-slate-950"
-                      />
+                        <input
+                          type="number"
+                          step="0.25"
+                          min={0}
+                          max={dt.diemToiDa}
+                          disabled={daKhoa}
+                          aria-label={`Điểm lẻ ${dt.tenDT}`}
+                          value={diem ?? ""}
+                          onChange={(e) => {
+                            if (e.target.value === "") {
+                              const next = { ...diemMap, [dt.maDT]: undefined };
+                              setDiemMap(next);
+                              capNhatNhap(next, loiMap, anh);
+                              return;
+                            }
+                            const n = Number(e.target.value);
+                            if (n > dt.diemToiDa || n < 0) {
+                              setCanhBao(`Điểm mục ${dt.thuTu} không được vượt quá 0..${dt.diemToiDa}`);
+                              return;
+                            }
+                            datDiem(dt.maDT, n, dt.diemToiDa);
+                          }}
+                          placeholder="Lẻ"
+                          className="min-h-[48px] w-24 rounded-lg border-2 border-slate-500 bg-white px-3 text-center text-lg font-bold text-slate-950"
+                        />
 
-                      <select
-                        aria-label={`Lỗi chính ${dt.tenDT}`}
-                        disabled={daKhoa}
-                        value={loiMap[dt.maDT] ?? ""}
-                        onChange={(e) => {
-                          const next = { ...loiMap, [dt.maDT]: e.target.value };
-                          setLoiMap(next);
-                          capNhatNhap(diemMap, next, anh);
-                        }}
-                        className="min-h-[48px] min-w-[200px] flex-1 rounded-lg border-2 border-slate-400 bg-white px-3 text-base text-slate-950"
-                      >
-                        <option value="">-- Không lỗi --</option>
-                        {dsLoi.map((l) => (
-                          <option key={l.maLoi} value={l.maLoi}>
-                            {l.tenLoi}
-                          </option>
-                        ))}
-                      </select>
+                        <select
+                          aria-label={`Lỗi chính ${dt.tenDT}`}
+                          disabled={daKhoa}
+                          value={loiMap[dt.maDT] ?? ""}
+                          onChange={(e) => {
+                            const next = { ...loiMap, [dt.maDT]: e.target.value };
+                            setLoiMap(next);
+                            capNhatNhap(diemMap, next, anh);
+                          }}
+                          className="min-h-[48px] min-w-[200px] flex-1 rounded-lg border-2 border-slate-400 bg-white px-3 text-base text-slate-950"
+                        >
+                          <option value="">-- Không lỗi --</option>
+                          {dsLoi.map((l) => (
+                            <option key={l.maLoi} value={l.maLoi}>
+                              {l.tenLoi}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
                   </div>
                 );
@@ -690,11 +798,11 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
               <div className={`text-base font-semibold ${thieuDieuKienLuu ? "text-slate-700" : "text-emerald-800"}`}>
                 {lanKT === 1
                   ? dongTacThieu.length > 0
-                    ? `Đã nhập ${dongTacDaNhap.length}/${goi.dongTac.length} động tác.`
-                    : `Đã nhập đủ ${goi.dongTac.length} động tác — sẵn sàng lưu.`
+                    ? `Đã nhập ${dongTacDaNhap.length}/${dongTacTheoDe.length} ${dsDeThi.length > 0 ? "mục" : "động tác"}.`
+                    : `Đã nhập đủ ${dongTacTheoDe.length} ${dsDeThi.length > 0 ? "mục" : "động tác"} — sẵn sàng lưu.`
                   : dongTacDaNhap.length === 0
-                    ? "Chế độ phúc tra: hãy nhập ít nhất 1 động tác cần chấm lại."
-                    : `Chế độ phúc tra: đã nhập ${dongTacDaNhap.length}/${goi.dongTac.length} động tác.`}
+                    ? `Chế độ phúc tra: hãy nhập ít nhất 1 ${dsDeThi.length > 0 ? "mục" : "động tác"} cần chấm lại.`
+                    : `Chế độ phúc tra: đã nhập ${dongTacDaNhap.length}/${dongTacTheoDe.length} ${dsDeThi.length > 0 ? "mục" : "động tác"}.`}
               </div>
               <button
                 type="button"

@@ -166,9 +166,14 @@ export function syncRouter(): Router {
       if (!kh) throw khongTimThay(`đợt kiểm tra ${body.soKH}`);
 
       const dongTacRows = db
-        .prepare("SELECT MaDT, DiemToiDa FROM DONGTAC")
-        .all() as Array<{ MaDT: string; DiemToiDa: number }>;
+        .prepare("SELECT MaDT, MaDe, DiemToiDa FROM DONGTAC")
+        .all() as Array<{ MaDT: string; MaDe: string; DiemToiDa: number }>;
       const diemToiDaMap = new Map(dongTacRows.map((d) => [d.MaDT, d.DiemToiDa]));
+      const maDeCuaMucMap = new Map(dongTacRows.map((d) => [d.MaDT, d.MaDe]));
+      const soMucTheoDe = new Map<string, number>();
+      for (const d of dongTacRows) {
+        soMucTheoDe.set(d.MaDe, (soMucTheoDe.get(d.MaDe) ?? 0) + 1);
+      }
 
       const loiSet = new Set(
         (db.prepare("SELECT MaLoi FROM LOIDONGTAC").all() as Array<{ MaLoi: string }>).map((x) => x.MaLoi),
@@ -199,10 +204,10 @@ export function syncRouter(): Router {
       );
       const stmtInsPhieu = db.prepare(
         `INSERT INTO PHIEUCHAM (
-           SoPhieu, SoKH, MaHV, LanKT, MaCB, MaBai, NgayCham, TrangThai,
+           SoPhieu, SoKH, MaHV, LanKT, MaCB, MaBai, MaDe, NgayCham, TrangThai,
            MaCBXacNhan, MaBan, DaDongBo, ThoiDiemXacNhan, MaKiemTra,
            NguonCham, NguoiTao, ThoiDiemTao
-         ) VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?,'GK',?,?)`,
+         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?,?,'GK',?,?)`,
       );
       const stmtInsCT = db.prepare("INSERT INTO CT_PHIEUCHAM (SoPhieu, MaDT, Diem, MaLoi) VALUES (?,?,?,?)");
       const stmtInsMC = db.prepare(
@@ -246,14 +251,21 @@ export function syncRouter(): Router {
             tuChoi.push({ soPhieu: sp, lyDo: "Người xác nhận không được trùng giám khảo chấm" });
             continue;
           }
+          const mucDau = Array.isArray(p.chiTiet) && p.chiTiet[0] ? maDeCuaMucMap.get(p.chiTiet[0].maDT) : undefined;
+          const maDe = (typeof (p as { maDe?: unknown }).maDe === "string" && (p as { maDe?: string }).maDe!.trim()) || mucDau || "DE01";
+          const soMucBatBuoc = soMucTheoDe.get(maDe) ?? 7;
+
           const hopLeSoDT =
             p.lanKT === 1
-              ? Array.isArray(p.chiTiet) && p.chiTiet.length === 7
-              : Array.isArray(p.chiTiet) && p.chiTiet.length >= 1 && p.chiTiet.length <= 7;
+              ? Array.isArray(p.chiTiet) && p.chiTiet.length === soMucBatBuoc
+              : Array.isArray(p.chiTiet) && p.chiTiet.length >= 1 && p.chiTiet.length <= soMucBatBuoc;
           if (!hopLeSoDT) {
             tuChoi.push({
               soPhieu: sp,
-              lyDo: p.lanKT === 1 ? "Phiếu chấm lần 1 phải có đủ 7 động tác" : "Phiếu chấm lại phải có từ 1 đến 7 động tác",
+              lyDo:
+                p.lanKT === 1
+                  ? `Phiếu chấm lần 1 (${maDe}) phải có đủ ${soMucBatBuoc} mục chấm`
+                  : `Phiếu chấm lại (${maDe}) phải có từ 1 đến ${soMucBatBuoc} mục`,
             });
             continue;
           }
@@ -264,11 +276,16 @@ export function syncRouter(): Router {
           for (const ct of p.chiTiet) {
             const maxDiem = diemToiDaMap.get(ct.maDT);
             if (maxDiem === undefined) {
-              loiChiTiet = `Mã động tác không hợp lệ: ${ct.maDT}`;
+              loiChiTiet = `Mã mục/động tác không hợp lệ: ${ct.maDT}`;
+              break;
+            }
+            const deMuc = maDeCuaMucMap.get(ct.maDT);
+            if (deMuc && deMuc !== maDe) {
+              loiChiTiet = `Mục ${ct.maDT} không thuộc đề ${maDe}`;
               break;
             }
             if (seenDT.has(ct.maDT)) {
-              loiChiTiet = `Trùng động tác ${ct.maDT}`;
+              loiChiTiet = `Trùng mục chấm ${ct.maDT}`;
               break;
             }
             seenDT.add(ct.maDT);
@@ -326,6 +343,7 @@ export function syncRouter(): Router {
               p.lanKT,
               p.maCB,
               ban.MaBai,
+              maDe,
               ngayCham,
               "Xung đột",
               p.maCBXacNhan,
@@ -374,6 +392,7 @@ export function syncRouter(): Router {
             p.lanKT,
             p.maCB,
             ban.MaBai,
+            maDe,
             ngayCham,
             "Chưa xác nhận",
             p.maCBXacNhan,
@@ -491,7 +510,15 @@ export function syncRouter(): Router {
         ).run(maBan, ts, trangThai, soCho);
       })();
 
-      res.json({ ok: true, maBan, trangThai, soLuotChoDongBo: soCho, thoiDiem: ts });
+      const banSau = db.prepare("SELECT TrangThai FROM BANCHAM WHERE MaBan = ?").get(maBan) as { TrangThai: string } | undefined;
+      res.json({
+        ok: true,
+        maBan,
+        trangThai: banSau?.TrangThai ?? trangThai,
+        trangThaiTinHieu: trangThai,
+        soLuotChoDongBo: soCho,
+        thoiDiem: ts,
+      });
     } catch (err) {
       next(err);
     }

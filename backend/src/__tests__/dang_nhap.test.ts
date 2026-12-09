@@ -61,15 +61,22 @@ describe("Đăng nhập", () => {
   });
 
   it("thực đơn đúng theo hồ sơ", async () => {
-    const menu = async (ten: string, mk: string) => (await dangNhap(ten, mk)).r.body.menu.map((m: { ma: string }) => m.ma);
-    const du = ["tong-quan", "dot-kiem-tra", "danh-sach", "giam-sat", "ket-qua"];
-    expect(await menu("troly", "12345678")).toEqual(du);
-    expect(await menu("truongphong", "12345678")).toEqual(du);
-    expect(await menu("quantri", "12345678")).toEqual([...du, "quan-tri"]);
-    expect(await menu("bgd", "12345678")).toEqual(du);
-    expect(await menu("chihuy_c3", "12345678")).toEqual(["tong-quan", "dot-kiem-tra", "danh-sach", "ket-qua"]);
-    expect(await menu("giamkhao01", "12345678")).toEqual(["tong-quan"]); // thu-nghiem: chưa có phúc tra, luyện tập
-    expect(await menu("HV0001", "12345678")).toEqual(["ket-qua-cua-toi"]);
+    const cu = process.env.HTTT_PHAM_VI;
+    process.env.HTTT_PHAM_VI = "thu-nghiem";
+    try {
+      const menu = async (ten: string, mk: string) => (await dangNhap(ten, mk)).r.body.menu.map((m: { ma: string }) => m.ma);
+      const du = ["tong-quan", "dot-kiem-tra", "danh-sach", "giam-sat", "ket-qua"];
+      expect(await menu("troly", "12345678")).toEqual(du);
+      expect(await menu("truongphong", "12345678")).toEqual(du);
+      expect(await menu("quantri", "12345678")).toEqual([...du, "quan-tri"]);
+      expect(await menu("bgd", "12345678")).toEqual(du);
+      expect(await menu("chihuy_c3", "12345678")).toEqual(["tong-quan", "dot-kiem-tra", "danh-sach", "ket-qua"]);
+      expect(await menu("giamkhao01", "12345678")).toEqual(["tong-quan"]); // thu-nghiem: chưa có phúc tra, luyện tập
+      expect(await menu("HV0001", "12345678")).toEqual(["ket-qua-cua-toi"]);
+    } finally {
+      if (cu === undefined) delete process.env.HTTT_PHAM_VI;
+      else process.env.HTTT_PHAM_VI = cu;
+    }
   });
 
   it("sai tên và sai mật khẩu cùng một thông báo chung", async () => {
@@ -234,15 +241,18 @@ describe("Phân quyền và phạm vi", () => {
   });
 
   it("HTTT_PHAM_VI=thu-nghiem ẩn quyền và thực đơn giai đoạn 2; day-du thì hiện", async () => {
-    const q1 = (await dangNhap("troly", "12345678")).r.body.quyen as string[];
-    expect(q1.some((q) => q.startsWith("PHUCTRA."))).toBe(false);
-    process.env.HTTT_PHAM_VI = "day-du";
+    const cu = process.env.HTTT_PHAM_VI;
+    process.env.HTTT_PHAM_VI = "thu-nghiem";
     try {
+      const q1 = (await dangNhap("troly", "12345678")).r.body.quyen as string[];
+      expect(q1.some((q) => q.startsWith("PHUCTRA."))).toBe(false);
+      process.env.HTTT_PHAM_VI = "day-du";
       const me = (await dangNhap("troly", "12345678")).r.body;
       expect(me.quyen).toContain("PHUCTRA.XET");
       expect(me.menu.map((m: { ma: string }) => m.ma)).toContain("bang-dieu-khien");
     } finally {
-      delete process.env.HTTT_PHAM_VI;
+      if (cu === undefined) delete process.env.HTTT_PHAM_VI;
+      else process.env.HTTT_PHAM_VI = cu;
     }
   });
 });

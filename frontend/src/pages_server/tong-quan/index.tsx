@@ -186,12 +186,12 @@ export default function TongQuan() {
   }, [soKH]);
 
   useEffect(tai, [tai]);
-  // Ngày kiểm tra thì tự làm mới mỗi 30 giây.
+  // Tự làm mới mỗi 30 giây để số liệu bàn trực tuyến và tiến độ luôn đồng bộ với bàn chấm.
   useEffect(() => {
-    if (!tq?.dot.dangDienRa) return;
+    if (!tq) return;
     const id = setInterval(tai, 30_000);
     return () => clearInterval(id);
-  }, [tq?.dot.dangDienRa, tai]);
+  }, [tq, tai]);
 
   const chonDot = (
     <label className="flex items-center gap-2 text-sm text-slate-700">
@@ -215,6 +215,13 @@ export default function TongQuan() {
         phu={
           <>
             {chonDot}
+            <button
+              type="button"
+              onClick={tai}
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Làm mới
+            </button>
             {tq.bienThe === "bgd" && (
               <RoleGate quyen="KETQUA.IN">
                 <Link to="/ket-qua" className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50">

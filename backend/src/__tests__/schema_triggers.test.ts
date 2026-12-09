@@ -123,7 +123,7 @@ describe("Migration 013 — Khoá phiếu chấm & toàn vẹn schema (PR-01)", 
   it("Điểm (2): 3 trigger trên CT_PHIEUCHAM chặn INSERT/UPDATE/DELETE khi phiếu cha Đã xác nhận", () => {
     // Tạo phiếu ở trạng thái Chưa xác nhận, thêm 1 dòng điểm rồi xác nhận phiếu
     chenPhieuMau({ soPhieu: "P-CT-01", maHV: "HV0004", trangThai: "Chưa xác nhận", daDongBo: 1 });
-    t.db.prepare("INSERT INTO CT_PHIEUCHAM (SoPhieu, MaDT, Diem, MaLoi) VALUES ('P-CT-01', 'DT01', 8.5, NULL)").run();
+    t.db.prepare("INSERT INTO CT_PHIEUCHAM (SoPhieu, MaDT, Diem, MaLoi) VALUES ('P-CT-01', 'DE01_1', 0.5, NULL)").run();
     t.db
       .prepare(
         "UPDATE PHIEUCHAM SET TrangThai = 'Đã xác nhận', MaCBXacNhan = 'CB201', ThoiDiemXacNhan = '2026-12-08T09:10:00Z', MaKiemTra = 'h1' WHERE SoPhieu = 'P-CT-01'",
@@ -131,17 +131,17 @@ describe("Migration 013 — Khoá phiếu chấm & toàn vẹn schema (PR-01)", 
       .run();
 
     // UPDATE điểm trên phiếu đã xác nhận -> bị chặn
-    expect(() => t.db.prepare("UPDATE CT_PHIEUCHAM SET Diem = 10 WHERE SoPhieu = 'P-CT-01' AND MaDT = 'DT01'").run()).toThrow(
+    expect(() => t.db.prepare("UPDATE CT_PHIEUCHAM SET Diem = 1 WHERE SoPhieu = 'P-CT-01' AND MaDT = 'DE01_1'").run()).toThrow(
       /LỖI KIỂM SOÁT/,
     );
 
     // INSERT thêm động tác vào phiếu đã xác nhận -> bị chặn
     expect(() =>
-      t.db.prepare("INSERT INTO CT_PHIEUCHAM (SoPhieu, MaDT, Diem, MaLoi) VALUES ('P-CT-01', 'DT02', 9, NULL)").run(),
+      t.db.prepare("INSERT INTO CT_PHIEUCHAM (SoPhieu, MaDT, Diem, MaLoi) VALUES ('P-CT-01', 'DE01_2', 2, NULL)").run(),
     ).toThrow(/LỖI KIỂM SOÁT/);
 
     // DELETE điểm của phiếu đã xác nhận -> bị chặn
-    expect(() => t.db.prepare("DELETE FROM CT_PHIEUCHAM WHERE SoPhieu = 'P-CT-01' AND MaDT = 'DT01'").run()).toThrow(
+    expect(() => t.db.prepare("DELETE FROM CT_PHIEUCHAM WHERE SoPhieu = 'P-CT-01' AND MaDT = 'DE01_1'").run()).toThrow(
       /LỖI KIỂM SOÁT/,
     );
   });
@@ -190,25 +190,25 @@ describe("Migration 013 — Khoá phiếu chấm & toàn vẹn schema (PR-01)", 
   it("Điểm (4): 2 trigger BEFORE INSERT và BEFORE UPDATE OF Diem chặn điểm vượt DONGTAC.DiemToiDa", () => {
     chenPhieuMau({ soPhieu: "P-MAX-01", maHV: "HV0007", trangThai: "Chưa xác nhận" });
 
-    // Đúng bằng DiemToiDa (10) -> cho phép
-    t.db.prepare("INSERT INTO CT_PHIEUCHAM (SoPhieu, MaDT, Diem, MaLoi) VALUES ('P-MAX-01', 'DT01', 10, NULL)").run();
+    // Đúng bằng DiemToiDa (3 trên DE01_2) -> cho phép
+    t.db.prepare("INSERT INTO CT_PHIEUCHAM (SoPhieu, MaDT, Diem, MaLoi) VALUES ('P-MAX-01', 'DE01_2', 3, NULL)").run();
 
-    // INSERT vượt DiemToiDa (11 > 10) -> bị chặn
+    // INSERT vượt DiemToiDa (2 > 1 trên DE01_1) -> bị chặn
     expect(() =>
-      t.db.prepare("INSERT INTO CT_PHIEUCHAM (SoPhieu, MaDT, Diem, MaLoi) VALUES ('P-MAX-01', 'DT02', 11, NULL)").run(),
+      t.db.prepare("INSERT INTO CT_PHIEUCHAM (SoPhieu, MaDT, Diem, MaLoi) VALUES ('P-MAX-01', 'DE01_1', 2, NULL)").run(),
     ).toThrow(/LỖI KIỂM SOÁT/);
 
-    // UPDATE vượt DiemToiDa (10.5 > 10) -> bị chặn
+    // UPDATE vượt DiemToiDa (3.5 > 3) -> bị chặn
     expect(() =>
-      t.db.prepare("UPDATE CT_PHIEUCHAM SET Diem = 10.5 WHERE SoPhieu = 'P-MAX-01' AND MaDT = 'DT01'").run(),
+      t.db.prepare("UPDATE CT_PHIEUCHAM SET Diem = 3.5 WHERE SoPhieu = 'P-MAX-01' AND MaDT = 'DE01_2'").run(),
     ).toThrow(/LỖI KIỂM SOÁT/);
 
     // UPDATE trong ngưỡng hợp lệ -> cho phép
-    t.db.prepare("UPDATE CT_PHIEUCHAM SET Diem = 9.5 WHERE SoPhieu = 'P-MAX-01' AND MaDT = 'DT01'").run();
-    const ct = t.db.prepare("SELECT Diem FROM CT_PHIEUCHAM WHERE SoPhieu = 'P-MAX-01' AND MaDT = 'DT01'").get() as {
+    t.db.prepare("UPDATE CT_PHIEUCHAM SET Diem = 2.5 WHERE SoPhieu = 'P-MAX-01' AND MaDT = 'DE01_2'").run();
+    const ct = t.db.prepare("SELECT Diem FROM CT_PHIEUCHAM WHERE SoPhieu = 'P-MAX-01' AND MaDT = 'DE01_2'").get() as {
       Diem: number;
     };
-    expect(ct.Diem).toBe(9.5);
+    expect(ct.Diem).toBe(2.5);
   });
 
   it("Điểm (5): BANCHAM chấp nhận cả 4 trạng thái (gồm 'Ngoại tuyến') và chặn giá trị lạ", () => {
@@ -227,8 +227,8 @@ describe("Migration 013 — Khoá phiếu chấm & toàn vẹn schema (PR-01)", 
     const syncDungThuTu = t.db.transaction(() => {
       chenPhieuMau({ soPhieu: "P-SYNC-OK", maHV: "HV0008", trangThai: "Chưa xác nhận", daDongBo: 1 });
       const insCt = t.db.prepare("INSERT INTO CT_PHIEUCHAM (SoPhieu, MaDT, Diem, MaLoi) VALUES (?, ?, ?, ?)");
-      for (let i = 1; i <= 7; i++) {
-        insCt.run("P-SYNC-OK", `DT0${i}`, 8, null);
+      for (let i = 1; i <= 4; i++) {
+        insCt.run("P-SYNC-OK", `DE01_${i}`, 1, null);
       }
       t.db
         .prepare(
@@ -253,17 +253,17 @@ describe("Migration 013 — Khoá phiếu chấm & toàn vẹn schema (PR-01)", 
     };
     expect(phieu).toEqual({ TrangThai: "Đã xác nhận", DaDongBo: 1 });
     const soCt = (t.db.prepare("SELECT COUNT(*) AS n FROM CT_PHIEUCHAM WHERE SoPhieu = 'P-SYNC-OK'").get() as { n: number }).n;
-    expect(soCt).toBe(7);
+    expect(soCt).toBe(4);
 
     // Sau khi giao dịch hoàn tất, phiếu và chi tiết đã bị khoá
-    expect(() => t.db.prepare("UPDATE CT_PHIEUCHAM SET Diem = 9 WHERE SoPhieu = 'P-SYNC-OK' AND MaDT = 'DT01'").run()).toThrow(
+    expect(() => t.db.prepare("UPDATE CT_PHIEUCHAM SET Diem = 2 WHERE SoPhieu = 'P-SYNC-OK' AND MaDT = 'DE01_1'").run()).toThrow(
       /LỖI KIỂM SOÁT/,
     );
 
     // Ghi thẳng Đã xác nhận trước khi ghi CT_PHIEUCHAM -> bị trigger chặn & rollback toàn bộ giao dịch
     const syncSaiThuTu = t.db.transaction(() => {
       chenPhieuMau({ soPhieu: "P-SYNC-BAD", maHV: "HV0009", trangThai: "Đã xác nhận", daDongBo: 1 });
-      t.db.prepare("INSERT INTO CT_PHIEUCHAM (SoPhieu, MaDT, Diem, MaLoi) VALUES ('P-SYNC-BAD', 'DT01', 8, NULL)").run();
+      t.db.prepare("INSERT INTO CT_PHIEUCHAM (SoPhieu, MaDT, Diem, MaLoi) VALUES ('P-SYNC-BAD', 'DE01_1', 3, NULL)").run();
     });
     expect(() => syncSaiThuTu()).toThrow(/LỖI KIỂM SOÁT/);
     const rolledBack = t.db.prepare("SELECT SoPhieu FROM PHIEUCHAM WHERE SoPhieu = 'P-SYNC-BAD'").get();

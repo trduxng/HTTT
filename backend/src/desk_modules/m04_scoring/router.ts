@@ -498,8 +498,60 @@ export function m04ScoringRouter(): Router {
       }>;
 
       const dongTacRows = db
-        .prepare("SELECT MaDT, TenDT, KhauLenh, DiemToiDa, ThuTu FROM DONGTAC ORDER BY ThuTu ASC")
-        .all() as Array<{ MaDT: string; TenDT: string; KhauLenh: string; DiemToiDa: number; ThuTu: number }>;
+        .prepare(
+          `SELECT MaDT, MaDe, TenDe, Phan, CauHoi, TenDT, KhauLenh, YeuCauKyThuat, DiemToiDa, ThuTu
+             FROM DONGTAC
+            ORDER BY MaDe ASC, ThuTu ASC`,
+        )
+        .all() as Array<{
+        MaDT: string;
+        MaDe: string;
+        TenDe: string;
+        Phan: string;
+        CauHoi: string;
+        TenDT: string;
+        KhauLenh: string;
+        YeuCauKyThuat: string;
+        DiemToiDa: number;
+        ThuTu: number;
+      }>;
+
+      const deMap = new Map<
+        string,
+        {
+          maDe: string;
+          tenDe: string;
+          cau1: string;
+          cau2: string;
+          muc: Array<{
+            maDT: string;
+            phan: string;
+            tenDT: string;
+            khauLenh: string;
+            yeuCauKyThuat: string;
+            diemToiDa: number;
+            thuTu: number;
+          }>;
+        }
+      >();
+      for (const dt of dongTacRows) {
+        let de = deMap.get(dt.MaDe);
+        if (!de) {
+          de = { maDe: dt.MaDe, tenDe: dt.TenDe || dt.MaDe, cau1: "", cau2: "", muc: [] };
+          deMap.set(dt.MaDe, de);
+        }
+        if (dt.Phan === "Câu 1" && !de.cau1 && dt.CauHoi) de.cau1 = dt.CauHoi;
+        if (dt.Phan === "Câu 2" && !de.cau2 && dt.CauHoi) de.cau2 = dt.CauHoi;
+        de.muc.push({
+          maDT: dt.MaDT,
+          phan: dt.Phan,
+          tenDT: dt.TenDT,
+          khauLenh: dt.KhauLenh,
+          yeuCauKyThuat: dt.YeuCauKyThuat,
+          diemToiDa: dt.DiemToiDa,
+          thuTu: dt.ThuTu,
+        });
+      }
 
       const loiRows = db
         .prepare("SELECT MaLoi, MaDT, TenLoi FROM LOIDONGTAC ORDER BY MaLoi ASC")
@@ -528,10 +580,16 @@ export function m04ScoringRouter(): Router {
           muoi: g.Muoi,
           laToTruong: g.HoSo === "ToTruong",
         })),
+        deThi: [...deMap.values()],
         dongTac: dongTacRows.map((dt) => ({
           maDT: dt.MaDT,
+          maDe: dt.MaDe,
+          tenDe: dt.TenDe,
+          phan: dt.Phan,
+          cauHoi: dt.CauHoi,
           tenDT: dt.TenDT,
           khauLenh: dt.KhauLenh,
+          yeuCauKyThuat: dt.YeuCauKyThuat,
           diemToiDa: dt.DiemToiDa,
           thuTu: dt.ThuTu,
         })),

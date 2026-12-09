@@ -25,9 +25,10 @@ function dongBoPhanTichTongHop(db: Db, soKH: string) {
       `SELECT CASE WHEN dv.CapDV = 'Lớp' THEN dv.MaDVCapTren ELSE dv.MaDV END AS maDV,
               ct.MaDT AS maDT,
               COUNT(*) AS soLuot,
-              SUM(CASE WHEN ct.Diem >= 5 THEN 1 ELSE 0 END) AS soDat,
+              SUM(CASE WHEN ct.Diem >= (dt.DiemToiDa * 0.5) THEN 1 ELSE 0 END) AS soDat,
               SUM(CASE WHEN ct.MaLoi IS NOT NULL THEN 1 ELSE 0 END) AS soLoi
          FROM CT_PHIEUCHAM ct
+         JOIN DONGTAC dt ON dt.MaDT = ct.MaDT
          JOIN PHIEUCHAM pc ON pc.SoPhieu = ct.SoPhieu
          JOIN HOCVIEN hv ON hv.MaHV = pc.MaHV
          JOIN DONVI dv ON dv.MaDV = hv.MaDV
@@ -148,14 +149,15 @@ export function dssIsrRouter(): Router {
           `SELECT hv.MaHV AS maHV, hv.HoDem || ' ' || hv.Ten AS hoTen, hv.MaDV AS maDV,
                   kq.DiemTB AS diemTB, kq.MaXL AS maXL,
                   SUM(CASE WHEN ct.MaLoi IS NOT NULL THEN 1 ELSE 0 END) AS soLoi,
-                  SUM(CASE WHEN ct.Diem < 5 THEN 1 ELSE 0 END) AS soDuoi5,
+                  SUM(CASE WHEN ct.Diem < (dt.DiemToiDa * 0.5) THEN 1 ELSE 0 END) AS soDuoi5,
                   (CASE WHEN kq.MaXL = 'XL04' THEN 3 ELSE 0 END
                     + 2 * SUM(CASE WHEN ct.MaLoi IS NOT NULL THEN 1 ELSE 0 END)
-                    + SUM(CASE WHEN ct.Diem < 5 THEN 1 ELSE 0 END)) AS diemUuTien
+                    + SUM(CASE WHEN ct.Diem < (dt.DiemToiDa * 0.5) THEN 1 ELSE 0 END)) AS diemUuTien
              FROM KETQUA kq
              JOIN HOCVIEN hv ON hv.MaHV = kq.MaHV
              LEFT JOIN PHIEUCHAM pc ON pc.SoKH = kq.SoKH AND pc.MaHV = kq.MaHV AND pc.LanKT = 1 AND pc.TrangThai = 'Đã xác nhận'
              LEFT JOIN CT_PHIEUCHAM ct ON ct.SoPhieu = pc.SoPhieu
+             LEFT JOIN DONGTAC dt ON dt.MaDT = ct.MaDT
             WHERE kq.SoKH = ?
             GROUP BY hv.MaHV, hv.HoDem, hv.Ten, hv.MaDV, kq.DiemTB, kq.MaXL
             HAVING diemUuTien > 0

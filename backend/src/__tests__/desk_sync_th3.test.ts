@@ -54,10 +54,17 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
     return cookie!;
   }
 
-  function taoChiTiet7(diem = 8) {
-    return ["DT01", "DT02", "DT03", "DT04", "DT05", "DT06", "DT07"].map((maDT) => ({
+  function taoChiTietDe1(tong = 8) {
+    const tyLe = tong / 10;
+    const maxs: Array<[string, number]> = [
+      ["DE01_1", 1],
+      ["DE01_2", 3],
+      ["DE01_3", 2],
+      ["DE01_4", 4],
+    ];
+    return maxs.map(([maDT, max]) => ({
       maDT,
-      diem,
+      diem: Math.round(max * tyLe * 4) / 4,
       maLoi: null as string | null,
     }));
   }
@@ -128,9 +135,11 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
     expect(body.maBan).toBe("BAN01");
     expect(body.maBai).toBe("BAI01");
     expect(Array.isArray(body.dongTac)).toBe(true);
-    expect((body.dongTac as unknown[]).length).toBe(7);
+    expect((body.dongTac as unknown[]).length).toBe(40);
+    expect(Array.isArray(body.deThi)).toBe(true);
+    expect((body.deThi as unknown[]).length).toBe(10);
     expect(Array.isArray(body.loi)).toBe(true);
-    expect((body.loi as unknown[]).length).toBe(28);
+    expect((body.loi as unknown[]).length).toBe(140);
 
     const gks = body.giamKhao as Array<Record<string, unknown>>;
     expect(gks.length).toBeGreaterThan(0);
@@ -172,7 +181,7 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
     const imgB64 = imgBytes.toString("base64");
 
     const soPhieu1 = `PC2601-TEST-${hvC6.MaHV}-1`;
-    const ct1 = taoChiTiet7(8.5);
+    const ct1 = taoChiTietDe1(8.5);
     const lo1 = taoLoKy({
       maLo: "LO-BAN01-TEST-01",
       maBan: "BAN01",
@@ -184,6 +193,7 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
           maHV: hvC6.MaHV,
           lanKT: 1,
           maCB: "CB101",
+          maDe: "DE01",
           maCBXacNhan: "CB201",
           thoiDiemXacNhan: "2026-12-07 09:55:00",
           maKiemTra: "client-hash-placeholder",
@@ -245,10 +255,11 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
           maHV: hvC6.MaHV,
           lanKT: 1,
           maCB: "CB102",
+          maDe: "DE01",
           maCBXacNhan: "CB202",
           thoiDiemXacNhan: "2026-12-07 10:02:00",
           maKiemTra: "client-hash-2",
-          chiTiet: taoChiTiet7(9),
+          chiTiet: taoChiTietDe1(9),
           minhChung: {
             tenTep: "phieu2.jpg",
             maBamTep: imgHash,

@@ -12,7 +12,8 @@ import path from "node:path";
 import { BACKEND_DIR } from "../core/config.js";
 import { maKiemTraKetQua, maKiemTraPhieu, sha256 } from "../core/crypto.js";
 import type { Db } from "../core/db.js";
-import { DAI_DOI, DONG_TAC, DOT_HIEN_TAI, XEP_LOAI } from "./danh_muc.js";
+import { DAI_DOI, DOT_HIEN_TAI, XEP_LOAI } from "./danh_muc.js";
+import { DE_THI_MAU, MAU_LOI_LY_THUYET, MAU_LOI_THUC_HANH } from "./de_thi.js";
 import { taoRng, type Rng } from "./rng.js";
 
 // Ảnh PNG 1x1 tối giản hợp lệ làm minh chứng mẫu cho 10 phiếu đầu mỗi đợt khi seed trên đĩa thật.
@@ -29,9 +30,11 @@ type HV = { MaHV: string; MaDV: string; DaiDoi: string };
 const GIAM_KHAO: Record<string, [string, string]> = { BAN01: ["CB101", "CB201"], BAN02: ["CB102", "CB202"], BAN03: ["CB103", "CB203"], BAN04: ["CB104", "CB204"] };
 const BAI: Record<string, string> = { BAN01: "BAI01", BAN02: "BAI01", BAN03: "BAI02", BAN04: "BAI02" };
 
-function diemNgauNhien(rng: Rng, nen: number): number {
-  const d = nen + (rng.next() - 0.5) * 2;
-  return Math.max(2, Math.min(10, Math.round(d * 2) / 2));
+function diemNgauNhien(rng: Rng, nen: number, diemToiDa: number): number {
+  const tyLe = Math.max(0.2, Math.min(1, (nen + (rng.next() - 0.5) * 2.2) / 10));
+  const raw = tyLe * diemToiDa;
+  const buoc = diemToiDa <= 1 ? 0.25 : 0.5;
+  return Math.max(0, Math.min(diemToiDa, Math.round(raw / buoc) * buoc));
 }
 
 function xepLoai(diemTB: number): string {
@@ -53,8 +56,8 @@ export function seedPhieuMau(db: Db): { phieu: number; ketQua: number } {
   const insDS = db.prepare("INSERT INTO DSDUKIEMTRA (SoDS, SoKH, MaDV, NgayLap, QuanSo, NguoiLap) VALUES (?,?,?,?,?,?)");
   const insCT = db.prepare("INSERT INTO CT_DSDUKIEMTRA (SoDS, MaHV, TrangThai, LyDoVang) VALUES (?,?,?,?)");
   const insPC = db.prepare(
-    `INSERT INTO PHIEUCHAM (SoPhieu, SoKH, MaHV, LanKT, MaCB, MaBai, NgayCham, TrangThai, MaBan, DaDongBo, NguoiTao, ThoiDiemTao)
-     VALUES (?,?,?,1,?,?,?,'Chưa xác nhận',?,1,?,?)`,
+    `INSERT INTO PHIEUCHAM (SoPhieu, SoKH, MaHV, LanKT, MaCB, MaBai, MaDe, NgayCham, TrangThai, MaBan, DaDongBo, NguoiTao, ThoiDiemTao)
+     VALUES (?,?,?,1,?,?,?,?,'Chưa xác nhận',?,1,?,?)`,
   );
   const insCTPC = db.prepare("INSERT INTO CT_PHIEUCHAM (SoPhieu, MaDT, Diem, MaLoi) VALUES (?,?,?,?)");
   const insMC = db.prepare(
@@ -66,16 +69,19 @@ export function seedPhieuMau(db: Db): { phieu: number; ketQua: number } {
   const demMCDot: Record<string, number> = {};
   let soPhieu = 0;
 
-  const cham = (soKH: string, hv: HV, maBan: string, ngay: string, gio: string, nen: number): number[] => {
+  const cham = (soKH: string, hv: HV, maBan: string, ngay: string, gio: string, nen: number): number => {
     soPhieu++;
     const sp = `PC${soKH.slice(2)}-${String(soPhieu).padStart(5, "0")}`;
     const [gk, tt] = GIAM_KHAO[maBan]!;
-    insPC.run(sp, soKH, hv.MaHV, gk, BAI[maBan], ngay, maBan, gk, `${ngay} ${gio}`);
+    const de = DE_THI_MAU[(soPhieu - 1) % DE_THI_MAU.length]!;
+    insPC.run(sp, soKH, hv.MaHV, gk, BAI[maBan], de.maDe, ngay, maBan, gk, `${ngay} ${gio}`);
     const nenHV = nen + (rng.next() + rng.next() + rng.next() - 1.5) * 3.4;
-    const diem = DONG_TAC.map(() => diemNgauNhien(rng, nenHV));
-    DONG_TAC.forEach(([maDT], i) => {
+    const diem = de.muc.map((m) => diemNgauNhien(rng, nenHV, m.diemToiDa));
+    de.muc.forEach((m, i) => {
       const d = diem[i]!;
-      insCTPC.run(sp, maDT, d, d < 7 ? `L${i + 1}${rng.int(1, 4)}` : null);
+      const soLoiMax = m.phan === "Câu 1" ? MAU_LOI_LY_THUYET.length : MAU_LOI_THUC_HANH.length;
+      const coLoi = d < m.diemToiDa * 0.65;
+      insCTPC.run(sp, m.maDT, d, coLoi ? `L_${m.maDT}_${rng.int(1, soLoiMax)}` : null);
     });
     if (luuAnhDia && (demMCDot[soKH] ?? 0) < 10) {
       demMCDot[soKH] = (demMCDot[soKH] ?? 0) + 1;
@@ -85,9 +91,9 @@ export function seedPhieuMau(db: Db): { phieu: number; ketQua: number } {
       fs.writeFileSync(path.join(dirDot, tenTep), ANH_MAU_PNG);
       insMC.run(`MC-${sp}`, sp, path.posix.join("minhchung", soKH, tenTep), `${ngay} ${gio}`, BAM_ANH_MAU, "SHA256-LOCAL", "2027-12-31");
     }
-    const mkt = maKiemTraPhieu(sp, soKH, hv.MaHV, 1, DONG_TAC.map(([maDT], i) => [maDT, diem[i]!]), "Đã xác nhận");
+    const mkt = maKiemTraPhieu(sp, soKH, hv.MaHV, 1, de.muc.map((m, i) => [m.maDT, diem[i]!]), "Đã xác nhận");
     xacNhan.run(tt, `${ngay} ${gio}`, mkt, sp);
-    return diem;
+    return Math.round(diem.reduce((a, b) => a + b, 0) * 100) / 100;
   };
 
   // ---- KH2502: đợt trước, xong và đã duyệt ----
@@ -104,8 +110,7 @@ export function seedPhieuMau(db: Db): { phieu: number; ketQua: number } {
       insCT.run(soDS, hv.MaHV, "Dự kiểm tra", null);
       const maBan = `BAN0${(i % 4) + 1}`;
       const ngay = i < 3 ? "2026-05-18" : "2026-05-19";
-      const diem = cham(DOT_TRUOC, hv, maBan, ngay, `0${7 + Math.floor(j / 20)}:${String((j * 3) % 60).padStart(2, "0")}:00`, nenDaiDoi[c]!);
-      const tb = Math.round((diem.reduce((a, b) => a + b, 0) / diem.length) * 100) / 100;
+      const tb = cham(DOT_TRUOC, hv, maBan, ngay, `0${7 + Math.floor(j / 20)}:${String((j * 3) % 60).padStart(2, "0")}:00`, nenDaiDoi[c]!);
       const xl = xepLoai(tb);
       const phaiKT = xl === "XL04" ? "C" : "K";
       insKQ.run(DOT_TRUOC, hv.MaHV, tb, xl, phaiKT, "2026-05-21", "Đã duyệt", "CB002", maKiemTraKetQua(DOT_TRUOC, hv.MaHV, tb, xl, phaiKT, "Đã duyệt"));

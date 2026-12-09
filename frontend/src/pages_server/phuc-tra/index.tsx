@@ -356,7 +356,9 @@ export default function XetDonPhucTra() {
                     <span className="font-semibold text-slate-900">
                       {ct.thuTu}. {ct.tenDT}
                     </span>
-                    <span className="text-slate-600">Điểm cũ: {ct.diemCu ?? "–"}</span>
+                    <span className="text-slate-600">
+                      Điểm cũ: {ct.diemCu ?? "–"}/{ct.diemToiDa}
+                    </span>
                   </div>
                   <div className="mt-1 text-slate-600">Lý do: {ct.lyDoDeNghi}</div>
                   {donChon.trangThai === "Chờ phúc tra" && !chiXem ? (
@@ -366,7 +368,7 @@ export default function XetDonPhucTra() {
                         type="number"
                         min={0}
                         max={ct.diemToiDa}
-                        step={0.5}
+                        step={0.25}
                         value={diemMoiMap[ct.maDT] ?? ""}
                         onChange={(e) => setDiemMoiMap((prev) => ({ ...prev, [ct.maDT]: e.target.value }))}
                         className="w-24 rounded border border-slate-300 px-2 py-1 text-sm"
