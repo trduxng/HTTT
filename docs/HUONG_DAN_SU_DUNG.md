@@ -47,14 +47,14 @@ Hệ thống gồm **một ứng dụng thống nhất** với **hai chế độ
 
 | Nhóm vai trò (`MaVT`) | Hồ sơ (`HoSo`) | Tên đăng nhập | Mật khẩu | Phạm vi & Trang mặc định |
 | :--- | :--- | :--- | :--- | :--- |
-| Phòng Đào tạo (`VT03`) | `TroLy` | `troly` | `troly` | Lập đợt, chốt danh sách, giám sát, tính điểm, xét phúc tra → `/tong-quan` |
-| Phòng Đào tạo (`VT03`) | `TruongPhong` | `truongphong` | `truongphong` | Duyệt, khoá kết quả; xử lý cảnh báo DSS; còn lại chỉ xem → `/tong-quan` |
-| Phòng Đào tạo (`VT03`) | `QuanTri` | `quantri` | `quantri` | Quản trị hệ thống; nghiệp vụ chỉ xem → `/tong-quan` |
-| Phòng Đào tạo (`VT03`) | `BanGiamDoc` | `bgd` | `bgd` | Toàn tiểu đoàn, chỉ xem và in → `/tong-quan` |
-| Phòng Đào tạo (`VT03`) | `ChiHuy` | `chihuy_d1`, `chihuy_c1`..`chihuy_c6` | trùng tên đăng nhập | Giới hạn đơn vị (`d1`, `c1..c6`) → `/tong-quan` |
-| Khoa QSC (`VT02`) | `MacDinh` | `giamkhao01`..`giamkhao08` | trùng tên đăng nhập | Chấm điểm tại Bàn chấm → `/tong-quan` |
-| Khoa QSC (`VT02`) | `ToTruong` | `totruong01`..`totruong04` | trùng tên đăng nhập | Chấm, Xác nhận & Đồng bộ tại Bàn chấm → `/tong-quan` |
-| Học viên (`VT01`) | `MacDinh` | `HV0001`..`HV0450` | trùng tên đăng nhập | Chỉ dữ liệu của mình → `/ket-qua-cua-toi` |
+| Phòng Đào tạo (`VT03`) | `TroLy` | `troly` | `12345678` | Lập đợt, chốt danh sách, giám sát, tính điểm, xét phúc tra → `/tong-quan` |
+| Phòng Đào tạo (`VT03`) | `TruongPhong` | `truongphong` | `12345678` | Duyệt, khoá kết quả; xử lý cảnh báo DSS; còn lại chỉ xem → `/tong-quan` |
+| Phòng Đào tạo (`VT03`) | `QuanTri` | `quantri` | `12345678` | Quản trị hệ thống; nghiệp vụ chỉ xem → `/tong-quan` |
+| Phòng Đào tạo (`VT03`) | `BanGiamDoc` | `bgd` | `12345678` | Toàn tiểu đoàn, chỉ xem và in → `/tong-quan` |
+| Phòng Đào tạo (`VT03`) | `ChiHuy` | `chihuy_d1`, `chihuy_c1`..`chihuy_c6` | `12345678` | Giới hạn đơn vị (`d1`, `c1..c6`) → `/tong-quan` |
+| Khoa QSC (`VT02`) | `MacDinh` | `giamkhao01`..`giamkhao08` | `12345678` | Chấm điểm tại Bàn chấm → `/tong-quan` |
+| Khoa QSC (`VT02`) | `ToTruong` | `totruong01`..`totruong04` | `12345678` | Chấm, Xác nhận & Đồng bộ tại Bàn chấm → `/tong-quan` |
+| Học viên (`VT01`) | `MacDinh` | `HV0001`..`HV0450` | `12345678` | Chỉ dữ liệu của mình → `/ket-qua-cua-toi` |
 
 > **Phân quyền theo bộ phận (migration 019):** mỗi hồ sơ chỉ thao tác phần việc của mình; các màn khác hiện nhãn *Chỉ xem* và không có nút thao tác, máy chủ trả `403` nếu gọi API ngoài quyền. Trợ lý tính điểm nhưng không tự duyệt; Trưởng phòng ĐT duyệt.
 
