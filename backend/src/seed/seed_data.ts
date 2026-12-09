@@ -5,15 +5,17 @@
 import { dbPath } from "../core/config.js";
 import { type Db, initDb } from "../core/db.js";
 import { seedDanhMuc } from "./danh_muc.js";
+import { seedDuLieuGD2 } from "./du_lieu_gd2.js";
 import { seedPhieuMau } from "./phieu_mau.js";
 import { seedTaiKhoan } from "./tai_khoan.js";
 
-export type TuyChonSeed = { vong?: number; hocVien?: boolean; phieuMau?: boolean };
+export type TuyChonSeed = { vong?: number; hocVien?: boolean; phieuMau?: boolean; moRong?: boolean };
 
 export async function seedAll(db: Db, opts: TuyChonSeed = {}): Promise<void> {
   db.transaction(() => seedDanhMuc(db))();
   await seedTaiKhoan(db, opts);
   if (opts.phieuMau !== false) db.transaction(() => seedPhieuMau(db))();
+  if (opts.moRong) seedDuLieuGD2(db);
 }
 
 export function demBang(db: Db): number {
@@ -38,10 +40,11 @@ if (isMain) {
     }
     throw e;
   }
-  await seedAll(db);
+  await seedAll(db, { moRong: true });
   const hv = (db.prepare("SELECT COUNT(*) AS n FROM HOCVIEN").get() as { n: number }).n;
   const nd = (db.prepare("SELECT COUNT(*) AS n FROM NGUOIDUNG").get() as { n: number }).n;
-  console.log(`Xong sau ${((Date.now() - t0) / 1000).toFixed(1)} giây: ${demBang(db)} bảng, ${hv} học viên, ${nd} tài khoản.`);
-  console.log("Tài khoản mẫu (mật khẩu = tên đăng nhập): troly, truongphong, quantri, bgd, chihuy_c1…c6, giamkhao01…08, totruong01…04, HV0001…HV0450");
+  const kh = (db.prepare("SELECT COUNT(*) AS n FROM KEHOACH").get() as { n: number }).n;
+  console.log(`Xong sau ${((Date.now() - t0) / 1000).toFixed(1)} giây: ${demBang(db)} bảng, ${kh} đợt kiểm tra, ${hv} học viên, ${nd} tài khoản.`);
+  console.log("Tài khoản mẫu (mật khẩu: 12345678): troly, truongphong, quantri, bgd, chihuy_c1…c6, giamkhao01…08, totruong01…04, HV0001…HV0450");
   db.close();
 }

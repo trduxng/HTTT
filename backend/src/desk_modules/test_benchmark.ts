@@ -212,7 +212,7 @@ async function chayKB5VaTH3(db: Db, mcDir: string): Promise<KetQuaKB> {
     // Đăng nhập Trợ lý để kiểm thử GET /api/minhchung/:maMC (TH3)
     const loginRes = await request(app)
       .post("/api/auth/login")
-      .send({ tenDangNhap: "troly", matKhau: "troly" });
+      .send({ tenDangNhap: "troly", matKhau: "12345678" });
     const cookie = loginRes.headers["set-cookie"]?.[0] ?? "";
 
     // Lấy 10 học viên c6 chưa có phiếu trong KH2601

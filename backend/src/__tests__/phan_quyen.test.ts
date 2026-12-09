@@ -25,13 +25,13 @@ async function dangNhap(tenDangNhap: string, matKhau: string) {
   return agent;
 }
 const TK: Record<string, [string, string]> = {
-  troLy: ["troly", "troly"],
-  truongPhong: ["truongphong", "truongphong"],
-  quanTri: ["quantri", "quantri"],
-  bgd: ["bgd", "bgd"],
-  chiHuy: ["chihuy_c1", "chihuy_c1"],
-  giamKhao: ["giamkhao01", "giamkhao01"],
-  toTruong: ["totruong01", "totruong01"],
+  troLy: ["troly", "12345678"],
+  truongPhong: ["truongphong", "12345678"],
+  quanTri: ["quantri", "12345678"],
+  bgd: ["bgd", "12345678"],
+  chiHuy: ["chihuy_c1", "12345678"],
+  giamKhao: ["giamkhao01", "12345678"],
+  toTruong: ["totruong01", "12345678"],
 };
 const vao = (k: keyof typeof TK) => dangNhap(...TK[k]);
 

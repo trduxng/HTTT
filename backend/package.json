@@ -10,6 +10,7 @@
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
     "seed": "tsx src/seed/seed_data.ts",
+    "seed:gd2": "tsx src/seed/du_lieu_gd2.ts",
     "lint": "tsc --noEmit",
     "test": "vitest run"
   },

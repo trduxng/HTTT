@@ -11,6 +11,7 @@ import { createApp } from "../app.js";
 import { kiemChuoiThayDoi } from "../core/audit.js";
 import type { Db } from "../core/db.js";
 import { seedDanhMuc } from "../seed/danh_muc.js";
+import { seedDuLieuGD2 } from "../seed/du_lieu_gd2.js";
 import { seedPhieuMau } from "../seed/phieu_mau.js";
 import { seedTaiKhoan } from "../seed/tai_khoan.js";
 import { datLaiGioiHan } from "../server_modules/m01_auth/router.js";
@@ -45,7 +46,7 @@ afterAll(() => {
 describe("Cờ phạm vi HTTT_PHAM_VI=thu-nghiem ẩn toàn bộ API Giai đoạn 2", () => {
   it("Trả 404 cho các API phúc tra, báo cáo và DSS khi HTTT_PHAM_VI=thu-nghiem", async () => {
     delete process.env.HTTT_PHAM_VI;
-    const troLy = await dangNhap("troly", "troly");
+    const troLy = await dangNhap("troly", "12345678");
 
     expect((await troLy.get("/api/phuc-tra")).status).toBe(404);
     expect((await troLy.get("/api/bao-cao/mb08")).status).toBe(404);
@@ -75,7 +76,7 @@ describe("PR-10 (HTTT_PHAM_VI=day-du): Phúc tra R1–R4 & cập nhật KETQUA q
         .prepare("SELECT Diem FROM CT_PHIEUCHAM WHERE SoPhieu = ? AND MaDT = 'DT01'")
         .get(pc.SoPhieu) as { Diem: number };
 
-      const hv = await dangNhap(pc.MaHV, pc.MaHV);
+      const hv = await dangNhap(pc.MaHV, "12345678");
 
       // R1: Nộp sau HanPhucTra -> Không xem xét + tự sinh PHIEUTRALOI
       // Ngày nộp lấy theo máy chủ: đặt hạn phúc tra của đợt về quá khứ để thử R1, rồi mở lại hạn.
@@ -111,7 +112,7 @@ describe("PR-10 (HTTT_PHAM_VI=day-du): Phúc tra R1–R4 & cập nhật KETQUA q
       expect(trungR4.body.lyDoKhongXet).toContain("R4");
 
       // Phân công giám khảo: trùng GK lần 1 -> 400; khác GK lần 1 -> 200
-      const troLy = await dangNhap("troly", "troly");
+      const troLy = await dangNhap("troly", "12345678");
       const trungGK = await troLy.post(`/api/phuc-tra/${soDon}/phan-cong`).send({ maCBPhucTra: pc.MaCB });
       expect(trungGK.status).toBe(400);
 
@@ -121,9 +122,9 @@ describe("PR-10 (HTTT_PHAM_VI=day-du): Phúc tra R1–R4 & cập nhật KETQUA q
 
       // Giám khảo khác chấm lại -> điều chỉnh điểm -> KETQUA cập nhật hợp lệ qua trigger TH1
       const gkLogin = gkKhac === "CB102" ? "giamkhao02" : "giamkhao01";
-      const gkAgent = await dangNhap(gkLogin, gkLogin);
+      const gkAgent = await dangNhap(gkLogin, "12345678");
       // Giám khảo khác (không được giao đơn này) không thấy và không chấm lại được.
-      const gkLa = await dangNhap(gkLogin === "giamkhao01" ? "giamkhao03" : "giamkhao01", "giamkhao01");
+      const gkLa = await dangNhap(gkLogin === "giamkhao01" ? "giamkhao03" : "giamkhao01", "12345678");
       expect((await gkLa.post(`/api/phuc-tra/${soDon}/cham-lai`).send({ chiTiet: [{ maDT: "DT01", diemMoi: 5 }] })).status).toBe(403);
       expect(((await gkLa.get("/api/phuc-tra")).body.danhSach as Array<{ soDon: string }>).some((d) => d.soDon === soDon)).toBe(false);
       const diemMoi = ct1.Diem >= 9 ? 6 : 10;
@@ -135,7 +136,7 @@ describe("PR-10 (HTTT_PHAM_VI=day-du): Phúc tra R1–R4 & cập nhật KETQUA q
       expect(chamLai.body.diemTBMoi).toBeTypeOf("number");
 
       // Kiểm tra toàn vẹn MaKiemTra sau khi điều chỉnh phúc tra
-      const quanTri = await dangNhap("quantri", "quantri");
+      const quanTri = await dangNhap("quantri", "12345678");
       const quet = await quanTri.post("/api/quan-tri/quet-toan-ven");
       expect(quet.status).toBe(200);
       expect(quet.body.hopLe).toBe(true);
@@ -150,7 +151,7 @@ describe("PR-12 (HTTT_PHAM_VI=day-du): Báo cáo MB08/MB09, DSS QD1–QD6 & ISR-
   it("Trả báo cáo MB08/MB09, tính QD1–QD6, xử lý cảnh báo và lấy mẫu đối chứng ISR-R", async () => {
     process.env.HTTT_PHAM_VI = "day-du";
     try {
-      const troLy = await dangNhap("troly", "troly");
+      const troLy = await dangNhap("troly", "12345678");
 
       // MB08 & MB09 (kèm cột vắng và Mục II tình hình phúc tra)
       const mb08 = await troLy.get("/api/bao-cao/mb08?soKH=KH2601");
@@ -197,10 +198,10 @@ describe("PR-12 (HTTT_PHAM_VI=day-du): Báo cáo MB08/MB09, DSS QD1–QD6 & ISR-
         // Trợ lý và Ban Giám đốc chỉ xem cảnh báo; Trưởng phòng ĐT ghi quyết định xử lý.
         const nd = { quyetDinh: "x" };
         expect((await troLy.post(`/api/dss/canh-bao/${cbMoi.maCanhBao}/xu-ly`).send(nd)).status).toBe(403);
-        const bgd = await dangNhap("bgd", "bgd");
+        const bgd = await dangNhap("bgd", "12345678");
         expect((await bgd.post(`/api/dss/canh-bao/${cbMoi.maCanhBao}/xu-ly`).send(nd)).status).toBe(403);
         expect((await bgd.post("/api/dss/doi-chung/lay-mau").send({ soKH: "KH2601" })).status).toBe(403);
-        const truongPhong = await dangNhap("truongphong", "truongphong");
+        const truongPhong = await dangNhap("truongphong", "12345678");
         const xl = await truongPhong.post(`/api/dss/canh-bao/${cbMoi.maCanhBao}/xu-ly`).send({
           quyetDinh: "Tăng cường 2 buổi luyện tập bổ sung trong tuần",
         });
@@ -212,6 +213,37 @@ describe("PR-12 (HTTT_PHAM_VI=day-du): Báo cáo MB08/MB09, DSS QD1–QD6 & ISR-
       const mau = await troLy.post("/api/dss/doi-chung/lay-mau").send({ soKH: "KH2601" });
       expect(mau.status).toBe(201);
       expect(mau.body.soMauMoi).toBeGreaterThanOrEqual(1);
+    } finally {
+      delete process.env.HTTT_PHAM_VI;
+    }
+  });
+});
+
+describe("Bộ dữ liệu mới (KH2602 + dữ liệu Giai đoạn 2)", () => {
+  it("Nạp đủ đợt KH2602 và dữ liệu GĐ2 idempotent, giữ toàn vẹn MaKiemTra và chuỗi MaBamChuoi", async () => {
+    process.env.HTTT_PHAM_VI = "day-du";
+    try {
+      const kq1 = seedDuLieuGD2(db);
+      expect(kq1.dotMoi).toBe("KH2602");
+      expect(kq1.lichKT).toBeGreaterThanOrEqual(10);
+      expect(kq1.chiTieu).toBeGreaterThanOrEqual(16);
+      expect(kq1.keHoachLT).toBeGreaterThanOrEqual(10);
+      expect(kq1.phieuDangKy).toBe(4);
+      expect(kq1.phieuNhanXet).toBe(12);
+      expect(kq1.donPhucTra).toBe(4);
+      expect(kq1.canhBao).toBeGreaterThanOrEqual(3);
+
+      // Idempotent khi chạy lại lần 2
+      const kq2 = seedDuLieuGD2(db);
+      expect(kq2.phieuDangKy).toBe(0);
+      expect(kq2.donPhucTra).toBe(0);
+
+      // Toàn vẹn KETQUA + NHATKY_THAYDOI sau khi seedDuLieuGD2 điều chỉnh phúc tra mẫu
+      const quanTri = await dangNhap("quantri", "12345678");
+      const quet = await quanTri.post("/api/quan-tri/quet-toan-ven");
+      expect(quet.status).toBe(200);
+      expect(quet.body.hopLe).toBe(true);
+      expect(kiemChuoiThayDoi(db).hopLe).toBe(true);
     } finally {
       delete process.env.HTTT_PHAM_VI;
     }

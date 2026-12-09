@@ -81,7 +81,7 @@ export default function Bc0MoBan({ goiHienTai, onNapGoi, onDangNhapThanhCong }: 
       if (res.status === 401 || res.status === 403) {
         // Xuất gói chứa khoá ký của bàn nên chỉ Trợ lý đã đăng nhập mới tải được.
         throw new Error(
-          "Chỉ Trợ lý mới tải được gói từ máy chủ. Mở trang chế độ Máy chủ ở tab khác của cùng trình duyệt (cùng địa chỉ, bỏ /ban-cham), đăng nhập troly (mật khẩu troly) rồi bấm lại; hoặc bấm Chọn tệp JSON… để nạp tệp goi_BANxx.json Trợ lý đã xuất.",
+          "Chỉ Trợ lý mới tải được gói từ máy chủ. Mở trang chế độ Máy chủ ở tab khác của cùng trình duyệt (cùng địa chỉ, bỏ /ban-cham), đăng nhập troly (mật khẩu 12345678) rồi bấm lại; hoặc bấm Chọn tệp JSON… để nạp tệp goi_BANxx.json Trợ lý đã xuất.",
         );
       }
       if (!res.ok) {
