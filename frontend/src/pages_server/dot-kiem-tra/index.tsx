@@ -5,7 +5,7 @@
  *   và "Tải Word" (tệp .docx cùng nội dung để chỉnh sửa tiếp).
  * - Ẩn hoàn toàn phần chỉ thiết kế (lịch theo đơn vị, chỉ tiêu) khi ở chế độ thử nghiệm.
  */
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { api, LoiApi } from "../../shared/api";
 import { RoleGate, useAuth } from "../../shared/auth";
@@ -82,6 +82,7 @@ export default function DotKiemTra() {
 
   const [danhSach, setDanhSach] = useState<KeHoachItem[]>([]);
   const [dsBai, setDsBai] = useState<BaiItem[]>([]);
+  const dsBaiRef = useRef<BaiItem[]>([]);
   const [dsGiamKhao, setDsGiamKhao] = useState<CanBoItem[]>([]);
   const [dsToTruong, setDsToTruong] = useState<CanBoItem[]>([]);
 
@@ -157,7 +158,7 @@ export default function DotKiemTra() {
   }, []);
 
   const taiChiTiet = useCallback(
-    async (ma: string, dsBaiRef?: BaiItem[]) => {
+    async (ma: string, dsBaiTruyenVao?: BaiItem[]) => {
       setLoi(null);
       setThongBao(null);
       try {
@@ -173,12 +174,12 @@ export default function DotKiemTra() {
         setNgayLap(ct.ngayLap);
         setTenCBLap(ct.tenCBLap);
         setPhanCong(ct.phanCongBan.length > 0 ? ct.phanCongBan : BAN_MAC_DINH);
-        napGD2(ct, dsBaiRef ?? dsBai);
+        napGD2(ct, dsBaiTruyenVao ?? dsBaiRef.current);
       } catch (e) {
         setLoi(e instanceof LoiApi ? e.thongBao : "Không tải được chi tiết đợt kiểm tra");
       }
     },
-    [dsBai, napGD2],
+    [napGD2],
   );
 
   const taiDanhSach = useCallback(
@@ -187,6 +188,7 @@ export default function DotKiemTra() {
       try {
         const res = await api<DanhSachRes>("/ke-hoach");
         setDanhSach(res.danhSach);
+        dsBaiRef.current = res.dsBai;
         setDsBai(res.dsBai);
         setDsGiamKhao(res.dsGiamKhao);
         setDsToTruong(res.dsToTruong);

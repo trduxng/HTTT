@@ -40,7 +40,7 @@ describe("Giai đoạn 2 — Luyện tập MB06/MB07 (PR-11)", () => {
 
   it("HTTT_PHAM_VI=thu-nghiem: mọi API /api/luyen-tap/* đều bị ẩn (404 KHONG_TIM_THAY)", async () => {
     process.env.HTTT_PHAM_VI = "thu-nghiem";
-    const cookieTL = await dangNhap("troly", "troly");
+    const cookieTL = await dangNhap("troly", "12345678");
 
     const res1 = await request(app).get("/api/luyen-tap/danh-muc").set("Cookie", cookieTL);
     expect(res1.status).toBe(404);
@@ -55,8 +55,8 @@ describe("Giai đoạn 2 — Luyện tập MB06/MB07 (PR-11)", () => {
 
   it("HTTT_PHAM_VI=day-du: lập MB06 theo phạm vi, lập MB07 và học viên xem /api/luyen-tap/cua-toi", async () => {
     process.env.HTTT_PHAM_VI = "day-du";
-    const cookieC3 = await dangNhap("chihuy_c3", "chihuy_c3");
-    const cookieGK = await dangNhap("giamkhao01", "giamkhao01");
+    const cookieC3 = await dangNhap("chihuy_c3", "12345678");
+    const cookieGK = await dangNhap("giamkhao01", "12345678");
 
     // Lấy 1 học viên thuộc c3
     const hvC3 = db
@@ -115,7 +115,7 @@ describe("Giai đoạn 2 — Luyện tập MB06/MB07 (PR-11)", () => {
     expect(taoMB07.body.soPNX).toMatch(/^PNX/);
 
     // 5. Học viên đăng nhập xem /api/luyen-tap/cua-toi -> thấy đúng phiếu MB07 của mình
-    const cookieHV = await dangNhap(hvC3.MaHV, hvC3.MaHV);
+    const cookieHV = await dangNhap(hvC3.MaHV, "12345678");
     const cuaToi = await request(app).get("/api/luyen-tap/cua-toi").set("Cookie", cookieHV);
     expect(cuaToi.status).toBe(200);
     expect(cuaToi.body.maHV).toBe(hvC3.MaHV);
@@ -124,7 +124,7 @@ describe("Giai đoạn 2 — Luyện tập MB06/MB07 (PR-11)", () => {
     expect(cuaToi.body.phieuNhanXet[0].chiTiet[0].maLoi).toBe("L41");
 
     // Học viên khác không thấy phiếu của hvC3
-    const cookieHVKhac = await dangNhap("HV0001", "HV0001");
+    const cookieHVKhac = await dangNhap("HV0001", "12345678");
     const khac = await request(app).get("/api/luyen-tap/cua-toi").set("Cookie", cookieHVKhac);
     expect(khac.status).toBe(200);
     expect(khac.body.phieuNhanXet).toHaveLength(0);

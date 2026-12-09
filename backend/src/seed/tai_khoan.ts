@@ -50,8 +50,9 @@ export const QUYEN: Array<[string, string, string, "" | "C" | null, boolean, boo
 
 export type TaiKhoanMau = { tenDangNhap: string; matKhau: string; maCB?: string; maHV?: string; maVT: string; hoSo: HoSo; maDVPhamVi: string | null };
 
-/** Dữ liệu giả lập: mật khẩu mẫu = tên đăng nhập cho dễ nhớ khi demo (đổi ngay khi triển khai thật). */
-const mk = (tenDangNhap: string) => tenDangNhap;
+/** Dữ liệu giả lập: toàn bộ tài khoản mẫu dùng chung mật khẩu 12345678 khi demo (đổi ngay khi triển khai thật). */
+export const MAT_KHAU_MAC_DINH = "12345678";
+const mk = (_tenDangNhap: string) => MAT_KHAU_MAC_DINH;
 
 export function danhSachTaiKhoanCanBo(): TaiKhoanMau[] {
   const ds: TaiKhoanMau[] = [

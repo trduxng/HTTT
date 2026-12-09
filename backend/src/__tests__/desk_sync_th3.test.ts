@@ -78,8 +78,8 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
   }
 
   it("MC-2: Chỉ huy c3 chỉ thao tác đơn vị c3, bị chặn 403 khi mở c1; Trợ lý chốt được sau khi đủ quân số", async () => {
-    const cookieC3 = await dangNhap("chihuy_c3", "chihuy_c3");
-    const cookieTL = await dangNhap("troly", "troly");
+    const cookieC3 = await dangNhap("chihuy_c3", "12345678");
+    const cookieTL = await dangNhap("troly", "12345678");
 
     // Chỉ huy c3 xem tổng hợp chỉ thấy c3
     const thC3 = await request(app).get(`/api/danh-sach?soKH=${DOT_HIEN_TAI}`).set("Cookie", cookieC3);
@@ -116,7 +116,7 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
   });
 
   it("GET /api/desk/package/:maBan đúng hợp đồng goi-danh-muc.schema.json và tuyệt đối không lộ ngày sinh", async () => {
-    const cookieTL = await dangNhap("troly", "troly");
+    const cookieTL = await dangNhap("troly", "12345678");
     const res = await request(app)
       .get(`/api/desk/package/BAN01?soKH=${DOT_HIEN_TAI}`)
       .set("Cookie", cookieTL);
@@ -153,7 +153,7 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
   });
 
   it("POST /api/sync/batch: đồng bộ thành công, idempotent gửi lặp, xung đột 2 bàn và TH3 tráo byte ảnh -> 409", async () => {
-    const cookieTL = await dangNhap("troly", "troly");
+    const cookieTL = await dangNhap("troly", "12345678");
 
     // Chọn 1 học viên của c6 chưa có phiếu trong KH2601
     const hvC6 = db

@@ -74,7 +74,7 @@ describe("Migration 018: chữ ký bàn chấm", () => {
   };
 
   it("gói danh mục mang khoá ký 64 ký tự hex, xuất lại vẫn giữ khoá cũ", async () => {
-    const tl = await dangNhap("troly", "troly");
+    const tl = await dangNhap("troly", "12345678");
     const g1 = await tl.get(`/api/desk/package/BAN01?soKH=${DOT_HIEN_TAI}`);
     expect(g1.status).toBe(200);
     expect(g1.body.khoaKy).toMatch(/^[0-9a-f]{64}$/);
@@ -117,7 +117,7 @@ describe("Migration 018: chữ ký bàn chấm", () => {
 
 describe("MC-1 và MC-4", () => {
   it("đợt đã có phiếu chấm: đổi ngày kết thúc → 409 DA_CO_PHIEU; chỉ lùi hạn phúc tra → 200", async () => {
-    const tl = await dangNhap("troly", "troly");
+    const tl = await dangNhap("troly", "12345678");
     const kh = db.prepare("SELECT * FROM KEHOACH WHERE SoKH = ?").get(DOT_HIEN_TAI) as Record<string, string | number>;
     const goc = { namHoc: kh.NamHoc, dotKT: kh.DotKT, tuNgay: kh.TuNgay, denNgay: kh.DenNgay, hanPhucTra: kh.HanPhucTra };
     const doiNgay = await tl.put(`/api/ke-hoach/${DOT_HIEN_TAI}`).send({ ...goc, denNgay: "2026-12-31", hanPhucTra: "2027-01-10" });
@@ -136,7 +136,7 @@ describe("MC-1 và MC-4", () => {
     db.prepare(
       "INSERT INTO PHIEUCHAM (SoPhieu, SoKH, MaHV, LanKT, MaCB, MaBai, NgayCham, TrangThai, MaBan, DaDongBo) VALUES ('PC-CHO', ?, ?, 1, 'CB101', 'BAI01', '2026-01-05', 'Chưa xác nhận', 'BAN01', 0)",
     ).run(soKH, hv);
-    const tl = await dangNhap("troly", "troly");
+    const tl = await dangNhap("troly", "12345678");
     const r = await tl.post("/api/ket-qua/tinh").send({ soKH });
     expect(r.status).toBe(409);
     expect(r.body.maLoi).toBe("CHO_DONG_BO");
@@ -189,9 +189,9 @@ describe("Phúc tra hai đơn cho hai động tác", () => {
       const moi1 = goc.get("DT01")! >= 9 ? 5 : 10;
       const moi2 = goc.get("DT02")! >= 9 ? 5 : 10;
 
-      const hv = await dangNhap(pc.MaHV, pc.MaHV);
-      const tl = await dangNhap("troly", "troly");
-      const gk = await dangNhap("giamkhao02", "giamkhao02");
+      const hv = await dangNhap(pc.MaHV, "12345678");
+      const tl = await dangNhap("troly", "12345678");
+      const gk = await dangNhap("giamkhao02", "12345678");
       for (const [maDT, diemMoi] of [["DT01", moi1], ["DT02", moi2]] as const) {
         const d = await hv.post("/api/phuc-tra/don").send({ soKH: pc.SoKH, chiTiet: [{ maDT, lyDoDeNghi: "Đề nghị chấm lại" }] });
         expect(d.body.trangThai).toBe("Chờ phúc tra");
@@ -215,7 +215,7 @@ describe("Phúc tra hai đơn cho hai động tác", () => {
     try {
       const kq = db.prepare("SELECT SoKH, MaHV FROM KETQUA WHERE TrangThaiDuyet = 'Đã duyệt' ORDER BY MaHV DESC LIMIT 1 OFFSET 3").get() as { SoKH: string; MaHV: string };
       db.prepare("UPDATE KEHOACH SET HanPhucTra = '2026-05-26' WHERE SoKH = ?").run(kq.SoKH);
-      const hv = await dangNhap(kq.MaHV, kq.MaHV);
+      const hv = await dangNhap(kq.MaHV, "12345678");
       const r = await hv.post("/api/phuc-tra/don").send({ soKH: kq.SoKH, ngayNop: "2026-05-20", chiTiet: [{ maDT: "DT03", lyDoDeNghi: "x" }] });
       expect(r.body.trangThai).toBe("Không xem xét");
     } finally {

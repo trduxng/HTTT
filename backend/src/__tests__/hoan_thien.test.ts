@@ -66,8 +66,8 @@ describe("Hoàn thiện hệ thống (phục hồi DB, ký nhận MC-5, maMC MC-
   }
 
   it("MC-5 & MC-6: Học viên ký nhận kết quả, nộp đơn phúc tra, MC-6 trả kèm maMC (ảnh minh chứng seed)", async () => {
-    const cookieHV = await dangNhap("HV0001", "HV0001");
-    const cookieTL = await dangNhap("troly", "troly");
+    const cookieHV = await dangNhap("HV0001", "12345678");
+    const cookieTL = await dangNhap("troly", "12345678");
 
     // Chưa ký nhận
     const truoc = await request(app).get(`/api/ket-qua/cua-toi?soKH=${DOT_TRUOC}`).set("Cookie", cookieHV);
@@ -171,7 +171,7 @@ describe("Hoàn thiện hệ thống (phục hồi DB, ký nhận MC-5, maMC MC-
   });
 
   it("MC-0: Tạo sao lưu, tải tệp .db, chặn path traversal và phục hồi CSDL SQLite", async () => {
-    const cookieQT = await dangNhap("quantri", "quantri");
+    const cookieQT = await dangNhap("quantri", "12345678");
 
     const sl = await request(app).post("/api/quan-tri/sao-luu").set("Cookie", cookieQT);
     expect(sl.status).toBe(201);
