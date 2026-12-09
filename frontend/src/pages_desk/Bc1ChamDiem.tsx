@@ -6,7 +6,7 @@
  *   chụp ảnh phiếu giấy (<input type="file" accept="image/*" capture="environment">) nén JPEG + SHA-256,
  *   nút chính "Lưu phiếu" (khoá khi thiếu 1 trong 7 điểm), ghi chú "AI chấm: hướng phát triển, chưa tích hợp".
  */
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 
 import { deskDb, taoPhieuMacDinh, type GoiDanhMucRecord, type PhieuChamRecord } from "./db";
 import { nenAnhVaBam, type AnhDaNen } from "./imageUtils";
@@ -18,6 +18,58 @@ type Props = {
   phieuList: PhieuChamRecord[];
   onCapNhat: () => Promise<void>;
 };
+
+type DuLieuNhap = {
+  diemMap: Record<string, number | undefined>;
+  loiMap: Record<string, string>;
+  anh?: AnhDaNen | null;
+};
+
+const TIEN_TO_NHAP = "httt_bc1_nhap";
+
+function taoKhoaNhap(soKH: string, maBan: string, lanKT: 1 | 2, maHV: string): string {
+  return `${TIEN_TO_NHAP}:${soKH}:${maBan}:${lanKT}:${maHV}`;
+}
+
+function docNhap(khoa: string): DuLieuNhap | null {
+  try {
+    const raw = localStorage.getItem(khoa);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as DuLieuNhap;
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function ghiNhap(khoa: string, data: DuLieuNhap): void {
+  const coDuLieu =
+    Object.values(data.diemMap).some((v) => typeof v === "number" && !Number.isNaN(v)) ||
+    Object.values(data.loiMap).some(Boolean) ||
+    Boolean(data.anh);
+  try {
+    if (!coDuLieu) {
+      localStorage.removeItem(khoa);
+      return;
+    }
+    localStorage.setItem(khoa, JSON.stringify(data));
+  } catch {
+    // Nếu ảnh quá lớn vượt giới hạn localStorage, vẫn giữ điểm và lỗi đã chấm.
+    try {
+      localStorage.setItem(khoa, JSON.stringify({ diemMap: data.diemMap, loiMap: data.loiMap }));
+    } catch {
+      /* bỏ qua nếu trình duyệt chặn lưu trữ */
+    }
+  }
+}
+
+function xoaNhap(khoa: string): void {
+  try {
+    localStorage.removeItem(khoa);
+  } catch {
+    /* bỏ qua */
+  }
+}
 
 function taoSoPhieu(soKH: string, maBan: string, maHV: string, lanKT: number): string {
   const kh = soKH.replace(/^KH/i, "");
@@ -71,12 +123,31 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
 
   const phieuHienTai = hvHienTai ? phieuTheoHV.get(hvHienTai.maHV) : undefined;
   const daKhoa = phieuHienTai?.TrangThai === "Đã xác nhận" || phieuHienTai?.TrangThai === "Xung đột";
+  const khoaNapCuRef = useRef<string>("");
 
-  // Nạp lại điểm + ảnh nếu học viên đã có phiếu cục bộ
+  const capNhatNhap = (
+    nextDiem: Record<string, number | undefined>,
+    nextLoi: Record<string, string>,
+    nextAnh: AnhDaNen | null,
+  ) => {
+    if (!hvHienTai || daKhoa) return;
+    ghiNhap(taoKhoaNhap(goi.soKH, goi.maBan, lanKT, hvHienTai.maHV), {
+      diemMap: nextDiem,
+      loiMap: nextLoi,
+      anh: nextAnh,
+    });
+  };
+
+  // Nạp lại điểm + ảnh từ phiếu cục bộ hoặc bản nháp; chỉ nạp khi đổi HV/lần KT hoặc bản ghi DB thật sự đổi.
   useEffect(() => {
+    const maHV = hvHienTai?.maHV ?? "";
+    const p = maHV ? phieuTheoHV.get(maHV) : undefined;
+    const khoaNap = `${goi.soKH}:${goi.maBan}:${lanKT}:${maHV}:${p?.SoPhieu ?? ""}:${p?.TrangThai ?? ""}:${p?.CapNhatLuc ?? ""}`;
+    if (khoaNap === khoaNapCuRef.current) return;
+    khoaNapCuRef.current = khoaNap;
+
     let huy = false;
     const nap = async () => {
-      setThongBao(null);
       setCanhBao(null);
       if (!hvHienTai) {
         setDiemMap({});
@@ -84,18 +155,39 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
         setAnh(null);
         return;
       }
-      const p = phieuTheoHV.get(hvHienTai.maHV);
+
+      const nhap = docNhap(taoKhoaNhap(goi.soKH, goi.maBan, lanKT, hvHienTai.maHV));
       if (!p) {
-        setDiemMap({});
-        setLoiMap({});
-        setAnh(null);
+        setDiemMap(nhap?.diemMap ?? {});
+        setLoiMap(nhap?.loiMap ?? {});
+        setAnh(nhap?.anh ?? null);
         return;
       }
+
       const [cts, mc] = await Promise.all([
         deskDb.CT_PHIEUCHAM.where("SoPhieu").equals(p.SoPhieu).toArray(),
         deskDb.MINHCHUNG.where("SoPhieu").equals(p.SoPhieu).first(),
       ]);
       if (huy) return;
+      const khoaPhieu = p.TrangThai === "Đã xác nhận" || p.TrangThai === "Xung đột";
+      if (!khoaPhieu && nhap) {
+        setDiemMap(nhap.diemMap ?? {});
+        setLoiMap(nhap.loiMap ?? {});
+        setAnh(
+          nhap.anh ??
+            (mc
+              ? {
+                  tenTep: mc.TenTep,
+                  dataUrl: mc.DataUrl,
+                  base64: mc.Base64,
+                  maBamTep: mc.MaBamTep,
+                  kichThuoc: Math.round((mc.Base64.length * 3) / 4),
+                }
+              : null),
+        );
+        return;
+      }
+
       const dMap: Record<string, number | undefined> = {};
       const lMap: Record<string, string> = {};
       for (const ct of cts) {
@@ -120,7 +212,7 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
     return () => {
       huy = true;
     };
-  }, [hvHienTai, phieuTheoHV]);
+  }, [goi.soKH, goi.maBan, lanKT, hvHienTai, phieuTheoHV]);
 
   const loiTheoDT = useMemo(() => {
     const map = new Map<string, typeof goi.loi>();
@@ -158,7 +250,10 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
       return;
     }
     setCanhBao(null);
-    setDiemMap((prev) => ({ ...prev, [maDT]: Math.round(giaTri * 100) / 100 }));
+    setThongBao(null);
+    const next = { ...diemMap, [maDT]: Math.round(giaTri * 100) / 100 };
+    setDiemMap(next);
+    capNhatNhap(next, loiMap, anh);
   };
 
   const xuLyChupAnh = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -170,6 +265,7 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
     try {
       const kq = await nenAnhVaBam(file, `${hvHienTai?.maHV ?? "phieu"}.jpg`);
       setAnh(kq);
+      capNhatNhap(diemMap, loiMap, kq);
     } catch (err) {
       setCanhBao(err instanceof Error ? err.message : "Không xử lý được ảnh phiếu giấy");
     } finally {
@@ -245,6 +341,7 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
         }
       });
 
+      xoaNhap(taoKhoaNhap(goi.soKH, goi.maBan, lanKT, hvHienTai.maHV));
       await onCapNhat();
       setThongBao(`Đã lưu phiếu ${hvHienTai.maHV} (${hvHienTai.hoTenChe}) — chờ tổ trưởng xác nhận.`);
       chuyenHocVienKeTiep(hvHienTai.maHV);
@@ -279,6 +376,7 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
       GhiChuTraLai: null,
       LyDoVang: lyDoVang.trim(),
     });
+    xoaNhap(taoKhoaNhap(goi.soKH, goi.maBan, lanKT, hvHienTai.maHV));
     await deskDb.PHIEUCHAM.put(record);
     await onCapNhat();
     setMoVang(false);
@@ -318,7 +416,10 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
               <button
                 key={hv.maHV}
                 type="button"
-                onClick={() => setMaHVChon(hv.maHV)}
+                onClick={() => {
+                  setThongBao(null);
+                  setMaHVChon(hv.maHV);
+                }}
                 className={`w-full rounded-lg border-2 p-3 text-left transition-colors ${
                   chon
                     ? "border-[#0B5D38] bg-emerald-50 text-slate-950"
@@ -367,7 +468,10 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
               <span className="px-2 text-sm font-bold text-slate-800">Chế độ chấm:</span>
               <button
                 type="button"
-                onClick={() => setLanKT(1)}
+                onClick={() => {
+                  setThongBao(null);
+                  setLanKT(1);
+                }}
                 className={`min-h-[40px] rounded-md px-3 text-sm font-bold ${
                   lanKT === 1 ? "bg-[#0B5D38] text-white" : "border border-slate-400 bg-white text-slate-900"
                 }`}
@@ -376,7 +480,10 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
               </button>
               <button
                 type="button"
-                onClick={() => setLanKT(2)}
+                onClick={() => {
+                  setThongBao(null);
+                  setLanKT(2);
+                }}
                 className={`min-h-[40px] rounded-md px-3 text-sm font-bold ${
                   lanKT === 2 ? "bg-amber-700 text-white" : "border border-slate-400 bg-white text-slate-900"
                 }`}
@@ -456,7 +563,7 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
               {goi.dongTac.map((dt) => {
                 const diem = diemMap[dt.maDT];
                 const dsLoi = loiTheoDT.get(dt.maDT) ?? [];
-                const nutDiem = Array.from({ length: Math.floor(dt.diemToiDa) + 1 }, (_, i) => Math.floor(dt.diemToiDa) - i);
+                const nutDiem = Array.from({ length: Math.floor(dt.diemToiDa) + 1 }, (_, i) => i);
                 return (
                   <div key={dt.maDT} className="rounded-xl border-2 border-slate-300 bg-slate-50 p-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -497,7 +604,9 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
                         value={diem ?? ""}
                         onChange={(e) => {
                           if (e.target.value === "") {
-                            setDiemMap((prev) => ({ ...prev, [dt.maDT]: undefined }));
+                            const next = { ...diemMap, [dt.maDT]: undefined };
+                            setDiemMap(next);
+                            capNhatNhap(next, loiMap, anh);
                             return;
                           }
                           const n = Number(e.target.value);
@@ -515,7 +624,11 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
                         aria-label={`Lỗi chính ${dt.tenDT}`}
                         disabled={daKhoa}
                         value={loiMap[dt.maDT] ?? ""}
-                        onChange={(e) => setLoiMap((prev) => ({ ...prev, [dt.maDT]: e.target.value }))}
+                        onChange={(e) => {
+                          const next = { ...loiMap, [dt.maDT]: e.target.value };
+                          setLoiMap(next);
+                          capNhatNhap(diemMap, next, anh);
+                        }}
                         className="min-h-[48px] min-w-[200px] flex-1 rounded-lg border-2 border-slate-400 bg-white px-3 text-base text-slate-950"
                       >
                         <option value="">-- Không lỗi --</option>
@@ -537,8 +650,7 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
                 <div>
                   <div className="text-lg font-bold text-slate-950">Ảnh chụp phiếu chấm giấy có chữ ký</div>
                   <div className="text-base text-slate-800">
-                    Ảnh tự động nén ~1600px JPEG 0.8 và băm SHA-256 trước khi lưu.
-                  </div>
+                                      </div>
                 </div>
                 <label
                   className={`inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-lg border-2 border-slate-800 bg-white px-5 text-base font-bold text-slate-950 hover:bg-slate-100 ${
@@ -575,18 +687,18 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
 
             {/* Thanh lưu phiếu */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-slate-200 pt-4">
-              <div className="text-base font-semibold text-red-800">
+              <div className={`text-base font-semibold ${thieuDieuKienLuu ? "text-slate-700" : "text-emerald-800"}`}>
                 {lanKT === 1
                   ? dongTacThieu.length > 0
-                    ? `Còn thiếu: ${dongTacThieu.map((d) => `Động tác ${d.thuTu}`).join(", ")}`
-                    : "Đã nhập đủ 7 động tác."
+                    ? `Đã nhập ${dongTacDaNhap.length}/${goi.dongTac.length} động tác.`
+                    : `Đã nhập đủ ${goi.dongTac.length} động tác — sẵn sàng lưu.`
                   : dongTacDaNhap.length === 0
                     ? "Chế độ phúc tra: hãy nhập ít nhất 1 động tác cần chấm lại."
-                    : `Chế độ phúc tra: đã nhập ${dongTacDaNhap.length}/7 động tác.`}
+                    : `Chế độ phúc tra: đã nhập ${dongTacDaNhap.length}/${goi.dongTac.length} động tác.`}
               </div>
               <button
                 type="button"
-                disabled={daKhoa || dangLuu || thieuDieuKienLuu}
+                disabled={daKhoa || dangLuu}
                 onClick={() => void luuPhieu()}
                 className="min-h-[52px] rounded-lg bg-[#0B5D38] px-8 text-lg font-bold text-white shadow-sm hover:bg-[#084429] disabled:bg-slate-400"
               >

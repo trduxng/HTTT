@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
 import App from "../App";
+import Bc1ChamDiem from "../pages_desk/Bc1ChamDiem";
 import DanhSach from "../pages_server/danh-sach";
 import DotKiemTra from "../pages_server/dot-kiem-tra";
 import { AuthProvider } from "../shared/auth";
@@ -193,5 +194,71 @@ describe("Chọn chế độ", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("BC-1 Bàn chấm giữ nguyên các động tác đã chấm dở khi thiếu điểm, sync nền hoặc chuyển học viên", async () => {
+    localStorage.clear();
+    const goi = {
+      phienBan: "1.0" as const,
+      soKH: "KH2601",
+      maBan: "BAN01",
+      maBai: "BAI01",
+      giamKhao: [{ maCB: "CB101", hoTen: "GK 1", matKhauBam: "x", muoi: "y", laToTruong: false }],
+      dongTac: Array.from({ length: 7 }, (_, i) => ({
+        maDT: `DT0${i + 1}`,
+        tenDT: `Động tác ${i + 1}`,
+        khauLenh: `KL ${i + 1}`,
+        diemToiDa: 10,
+        thuTu: i + 1,
+      })),
+      loi: [],
+      hocVien: [
+        { maHV: "HV0001", hoTenChe: "Nguyễn Văn A", maDV: "c1-1" },
+        { maHV: "HV0002", hoTenChe: "Trần Văn B", maDV: "c1-1" },
+      ],
+      taoLuc: "2026-12-09T00:00:00Z",
+      khoaKy: "0".repeat(64),
+      maBam: "a".repeat(64),
+      napLuc: "2026-12-09T00:00:00Z",
+    };
+    const gk = goi.giamKhao[0]!;
+    const onCapNhat = async () => undefined;
+
+    const { rerender } = render(
+      <Bc1ChamDiem goi={goi} giamKhao={gk} phieuList={[]} onCapNhat={onCapNhat} />,
+    );
+
+    // Nút điểm sắp xếp tăng dần từ 0 -> 10
+    const nut0 = screen.getAllByRole("button", { name: "0" })[0]!;
+    const nut10 = screen.getAllByRole("button", { name: "10" })[0]!;
+    expect(nut0.compareDocumentPosition(nut10) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // Chấm 6/7 động tác cho HV0001
+    for (let i = 1; i <= 6; i++) {
+      const inp = screen.getByLabelText(`Điểm lẻ Động tác ${i}`) as HTMLInputElement;
+      fireEvent.change(inp, { target: { value: "8" } });
+    }
+
+    // Bấm Lưu phiếu khi còn thiếu ĐT7 -> báo lỗi thiếu nhưng không mất điểm 6 động tác đã chấm
+    fireEvent.click(screen.getByRole("button", { name: "Lưu phiếu" }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Động tác 7"));
+    expect((screen.getByLabelText("Điểm lẻ Động tác 1") as HTMLInputElement).value).toBe("8");
+
+    // Mô phỏng đồng bộ nền 30s tạo mảng phieuList tham chiếu mới
+    rerender(<Bc1ChamDiem goi={goi} giamKhao={gk} phieuList={[]} onCapNhat={onCapNhat} />);
+    expect((screen.getByLabelText("Điểm lẻ Động tác 6") as HTMLInputElement).value).toBe("8");
+
+    // Chuyển sang HV0002 rồi quay lại HV0001 -> 6 động tác đã chấm vẫn nguyên vẹn
+    fireEvent.click(screen.getByRole("button", { name: /HV0002/ }));
+    await waitFor(() => expect((screen.getByLabelText("Điểm lẻ Động tác 1") as HTMLInputElement).value).toBe(""));
+    fireEvent.click(screen.getByRole("button", { name: /HV0001/ }));
+    await waitFor(() => expect((screen.getByLabelText("Điểm lẻ Động tác 1") as HTMLInputElement).value).toBe("8"));
+    expect((screen.getByLabelText("Điểm lẻ Động tác 6") as HTMLInputElement).value).toBe("8");
+    expect((screen.getByLabelText("Điểm lẻ Động tác 7") as HTMLInputElement).value).toBe("");
+
+    // Nhập nốt ĐT7 -> không còn báo thiếu, sẵn sàng lưu
+    fireEvent.change(screen.getByLabelText("Điểm lẻ Động tác 7"), { target: { value: "9" } });
+    expect(screen.getByText(/Đã nhập đủ 7 động tác/)).toBeTruthy();
+    expect(screen.queryByText(/Còn thiếu:/)).toBeNull();
   });
 });
