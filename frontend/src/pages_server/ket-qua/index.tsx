@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { api, LoiApi } from "../../shared/api";
 import { useAuth } from "../../shared/auth";
-import { Button, Card, ConfirmDialog, DataTable, EmptyState, PageHeader, StatusBadge, kieuInput, type Cot } from "../../shared/ui";
+import { Button, Card, ConfirmDialog, DataTable, EmptyState, PageHeader, StatusBadge, kieuInput, tongDiemMuc, type Cot } from "../../shared/ui";
 
 type DongTacRef = { maDT: string; thuTu: number; tenDT: string; diemToiDa: number };
 
@@ -508,6 +508,10 @@ export default function KetQuaDot() {
                           </div>
                         </div>
                       ))}
+                      <div className="flex items-center justify-between gap-2 bg-slate-50 px-3 py-1.5 font-semibold text-slate-900">
+                        <div>Tổng điểm</div>
+                        <div className="tabular-nums">{(tongDiemMuc(dongChon.chiTietDongTac) ?? "–").replace(/ /g, "")}</div>
+                      </div>
                     </div>
                   </div>
 
