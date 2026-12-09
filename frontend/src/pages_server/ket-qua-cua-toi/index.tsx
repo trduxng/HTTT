@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { api, LoiApi } from "../../shared/api";
 import { useAuth } from "../../shared/auth";
-import { Button, Card, DataTable, Dialog, EmptyState, O, PageHeader, StatusBadge, kieuInput } from "../../shared/ui";
+import { Button, Card, DataTable, Dialog, EmptyState, O, PageHeader, StatusBadge, kieuInput, tongDiemMuc } from "../../shared/ui";
 
 type DongTac = {
   maDT?: string;
@@ -281,10 +281,11 @@ export default function KetQuaCuaToi() {
             <DataTable<DongTac>
               khoa={(r) => String(r.thuTu)}
               dong={kq.dongTac}
+              tong={{ "Mục chấm": "Tổng điểm", "Điểm": <span className="whitespace-nowrap">{tongDiemMuc(kq.dongTac) ?? "–"}</span> }}
               cot={[
                 { tieuDe: "TT", o: (r) => r.thuTu, rong: "3rem" },
                 { tieuDe: "Mục chấm", o: (r) => (r.phan ? `${r.tenDT} (${r.phan})` : r.tenDT) },
-                { tieuDe: "Điểm", o: (r) => (r.diem === null ? "–" : `${r.diem} / ${r.diemToiDa}`), canPhai: true },
+                { tieuDe: "Điểm", o: (r) => <span className="whitespace-nowrap">{r.diem === null ? "–" : `${r.diem} / ${r.diemToiDa}`}</span>, canPhai: true },
                 { tieuDe: "Lỗi chính", o: (r) => r.loiChinh ?? "Không" },
                 ...(duocPhucTra
                   ? [

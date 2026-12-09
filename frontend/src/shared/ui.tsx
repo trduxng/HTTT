@@ -85,7 +85,10 @@ export function EmptyState({ tieuDe, moTa, children }: { tieuDe: string; moTa?: 
 }
 
 export type Cot<T> = { tieuDe: string; o: (r: T) => ReactNode; canPhai?: boolean; rong?: string };
-export function DataTable<T>({ cot, dong, khoa, trong = "Chưa có dữ liệu", onChon }: { cot: Cot<T>[]; dong: T[]; khoa: (r: T) => string; trong?: string; onChon?: (r: T) => void }) {
+/** tong: dòng tổng ở cuối bảng, khoá theo tiêu đề cột (cột không có khoá để trống). */
+export function DataTable<T>({
+  cot, dong, khoa, trong = "Chưa có dữ liệu", onChon, tong,
+}: { cot: Cot<T>[]; dong: T[]; khoa: (r: T) => string; trong?: string; onChon?: (r: T) => void; tong?: Partial<Record<string, ReactNode>> }) {
   return (
     <div className="overflow-x-auto">
       <table className="min-w-full text-sm">
@@ -117,9 +120,30 @@ export function DataTable<T>({ cot, dong, khoa, trong = "Chưa có dữ liệu",
             ))
           )}
         </tbody>
+        {tong && dong.length > 0 && (
+          <tfoot>
+            <tr className="border-t-2 border-slate-300 bg-slate-50 font-semibold text-slate-900">
+              {cot.map((c) => (
+                <td key={c.tieuDe} className={`px-3 py-2 ${c.canPhai ? "text-right tabular-nums" : ""}`}>
+                  {tong[c.tieuDe] ?? null}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );
+}
+
+/** Cộng điểm các mục: trả về chuỗi "tổng / tối đa" (bỏ số 0 thừa), hoặc null khi chưa có mục nào có điểm. */
+export function tongDiemMuc(ds: Array<{ diem: number | null; diemToiDa: number }>): string | null {
+  const coDiem = ds.filter((d) => d.diem !== null);
+  if (coDiem.length === 0) return null;
+  const g = (x: number) => String(Math.round(x * 100) / 100);
+  const tong = coDiem.reduce((a, d) => a + (d.diem ?? 0), 0);
+  const toiDa = ds.reduce((a, d) => a + d.diemToiDa, 0);
+  return `${g(tong)} / ${g(toiDa)}`;
 }
 
 export function Dialog({ mo, tieuDe, onDong, children, chan }: { mo: boolean; tieuDe: string; onDong: () => void; children: ReactNode; chan?: ReactNode }) {
