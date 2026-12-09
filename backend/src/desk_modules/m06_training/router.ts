@@ -77,7 +77,7 @@ export function m06TrainingRouter(): Router {
           )
           .all() as Array<{ MaLoi: string; MaDT: string; TenDT: string; TenLoi: string }>;
 
-        // Công thức QD3: 3*(Không đạt) + 2*(Lỗi lặp) + 1*(Số động tác điểm < 5)
+        // Công thức QD3: 3*(Không đạt) + 2*(Lỗi lặp) + 1*(Số mục dưới 50% điểm tối đa)
         const scopeHV = applyScope(req.nd!, { maDV: "h.MaDV", maHV: "h.MaHV" });
         const goiYRows = db
           .prepare(
@@ -101,7 +101,8 @@ export function m06TrainingRouter(): Router {
                  SELECT COUNT(*)
                    FROM CT_PHIEUCHAM ct
                    JOIN PHIEUCHAM pc ON pc.SoPhieu = ct.SoPhieu
-                  WHERE pc.MaHV = h.MaHV AND ct.Diem < 5
+                   JOIN DONGTAC dt ON dt.MaDT = ct.MaDT
+                  WHERE pc.MaHV = h.MaHV AND ct.Diem < (dt.DiemToiDa * 0.5)
                ), 0) AS DiemDuoi5
              FROM HOCVIEN h
              JOIN DONVI d ON d.MaDV = h.MaDV

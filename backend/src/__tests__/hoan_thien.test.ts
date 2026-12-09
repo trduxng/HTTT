@@ -85,10 +85,19 @@ describe("Hoàn thiện hệ thống (phục hồi DB, ký nhận MC-5, maMC MC-
 
     // Gia hạn HanPhucTra để nộp đơn phúc tra hợp lệ cho HV0001 (phiếu mẫu đầu tiên đã có ảnh MINHCHUNG)
     getDb().prepare("UPDATE KEHOACH SET HanPhucTra = '2029-12-31' WHERE SoKH = ?").run(DOT_TRUOC);
+    const ctHV = getDb()
+      .prepare(
+        `SELECT ct.MaDT
+           FROM PHIEUCHAM pc
+           JOIN CT_PHIEUCHAM ct ON ct.SoPhieu = pc.SoPhieu
+          WHERE pc.SoKH = ? AND pc.MaHV = 'HV0001' AND pc.LanKT = 1
+          ORDER BY ct.MaDT LIMIT 1`,
+      )
+      .get(DOT_TRUOC) as { MaDT: string };
     const nopDon = await request(app)
       .post("/api/phuc-tra/don")
       .set("Cookie", cookieHV)
-      .send({ soKH: DOT_TRUOC, chiTiet: [{ maDT: "DT01", lyDoDeNghi: "Đề nghị xem lại ảnh phiếu chấm" }] });
+      .send({ soKH: DOT_TRUOC, chiTiet: [{ maDT: ctHV.MaDT, lyDoDeNghi: "Đề nghị xem lại ảnh phiếu chấm" }] });
     expect(nopDon.status).toBe(201);
     expect(nopDon.body.trangThai).toBe("Chờ phúc tra");
 
@@ -119,9 +128,12 @@ describe("Hoàn thiện hệ thống (phục hồi DB, ký nhận MC-5, maMC MC-
 
     // Học viên khác đã có LanKT=1 để chấm lại LanKT=2 chỉ 2 động tác
     const hvL2 = getDb()
-      .prepare("SELECT MaHV FROM PHIEUCHAM WHERE SoKH = ? AND LanKT = 1 AND TrangThai = 'Đã xác nhận' LIMIT 1")
-      .get(DOT_HIEN_TAI) as { MaHV: string };
+      .prepare("SELECT MaHV, COALESCE(MaDe, 'DE01') AS MaDe FROM PHIEUCHAM WHERE SoKH = ? AND LanKT = 1 AND TrangThai = 'Đã xác nhận' LIMIT 1")
+      .get(DOT_HIEN_TAI) as { MaHV: string; MaDe: string };
     expect(hvL2?.MaHV).toBeTruthy();
+    const mucL2 = getDb()
+      .prepare("SELECT MaDT, DiemToiDa FROM DONGTAC WHERE MaDe = ? ORDER BY ThuTu LIMIT 2")
+      .all(hvL2.MaDe) as Array<{ MaDT: string; DiemToiDa: number }>;
 
     const imgBuf = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x09, 0xff, 0xd9]);
     const payload = {
@@ -135,12 +147,13 @@ describe("Hoàn thiện hệ thống (phục hồi DB, ký nhận MC-5, maMC MC-
           maHV: hvL2.MaHV,
           lanKT: 2,
           maCB: "CB102",
+          maDe: hvL2.MaDe,
           maCBXacNhan: "CB201",
           thoiDiemXacNhan: "2026-12-08 07:55:00",
           maKiemTra: "local-l2",
           chiTiet: [
-            { maDT: "DT01", diem: 9, maLoi: null },
-            { maDT: "DT02", diem: 8.5, maLoi: null },
+            { maDT: mucL2[0]!.MaDT, diem: Math.max(0.5, mucL2[0]!.DiemToiDa - 0.5), maLoi: null },
+            { maDT: mucL2[1]!.MaDT, diem: mucL2[1]!.DiemToiDa, maLoi: null },
           ],
           minhChung: { tenTep: "l2.jpg", maBamTep: sha256(imgBuf), duLieuBase64: imgBuf.toString("base64") },
         },

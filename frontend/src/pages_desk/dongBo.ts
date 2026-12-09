@@ -18,18 +18,26 @@ export const laChoGui = (p: PhieuChamRecord, soKH: string) => laPhieuChoGui(p, s
 export async function dongGoiLo(goi: GoiDanhMucRecord, phieuChoGui: PhieuChamRecord[]): Promise<LoDongBo | null> {
   if (phieuChoGui.length === 0) return null;
   const phieuLo: PhieuLo[] = [];
+  const dtMap = new Map(goi.dongTac.map((d) => [d.maDT, d]));
+  const coNhieuDe = new Set(goi.dongTac.map((d) => d.maDe).filter(Boolean)).size > 1;
   for (const p of phieuChoGui.filter((x) => laPhieuChoGui(x, goi.soKH))) {
     const [cts, mc] = await Promise.all([
       deskDb.CT_PHIEUCHAM.where("SoPhieu").equals(p.SoPhieu).toArray(),
       deskDb.MINHCHUNG.where("SoPhieu").equals(p.SoPhieu).first(),
     ]);
-    const duSoDT = p.LanKT === 1 ? cts.length === 7 : cts.length >= 1 && cts.length <= 7;
+    const maDe = p.MaDe || (cts[0] ? dtMap.get(cts[0].MaDT)?.maDe : undefined);
+    const soMucBatBuoc =
+      coNhieuDe && maDe
+        ? goi.dongTac.filter((d) => d.maDe === maDe).length || 7
+        : goi.dongTac.length || 7;
+    const duSoDT = p.LanKT === 1 ? cts.length === soMucBatBuoc : cts.length >= 1 && cts.length <= soMucBatBuoc;
     if (!duSoDT || !mc || !p.MaCBXacNhan || !p.ThoiDiemXacNhan || !p.MaKiemTra) continue;
     phieuLo.push({
       soPhieu: p.SoPhieu,
       maHV: p.MaHV,
       lanKT: p.LanKT,
       maCB: p.MaCB,
+      ...(maDe ? { maDe } : {}),
       maCBXacNhan: p.MaCBXacNhan,
       thoiDiemXacNhan: p.ThoiDiemXacNhan,
       maKiemTra: p.MaKiemTra,

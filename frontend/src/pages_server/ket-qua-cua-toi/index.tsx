@@ -10,7 +10,16 @@ import { api, LoiApi } from "../../shared/api";
 import { useAuth } from "../../shared/auth";
 import { Button, Card, DataTable, Dialog, EmptyState, O, PageHeader, StatusBadge, kieuInput } from "../../shared/ui";
 
-type DongTac = { thuTu: number; tenDT: string; diemToiDa: number; diem: number | null; loiChinh: string | null };
+type DongTac = {
+  maDT?: string;
+  thuTu: number;
+  phan?: string;
+  cauHoi?: string;
+  tenDT: string;
+  diemToiDa: number;
+  diem: number | null;
+  loiChinh: string | null;
+};
 type PhucTraCuaToi = {
   soDon: string;
   ngayNop: string;
@@ -32,6 +41,8 @@ type KQ = {
     ngayDuyet: string;
     maBan: string | null;
     ngayCham: string | null;
+    maDe?: string | null;
+    tenDe?: string | null;
     daKyNhan?: boolean;
     thoiDiemKyNhan?: string | null;
     phucTra?: PhucTraCuaToi[];
@@ -116,7 +127,7 @@ export default function KetQuaCuaToi() {
     setLoi(null);
     setThongBao(null);
     try {
-      const maDT = `DT${String(dtPhucTra.thuTu).padStart(2, "0")}`;
+      const maDT = dtPhucTra.maDT ?? `DT${String(dtPhucTra.thuTu).padStart(2, "0")}`;
       const res = await api<{ soDon: string; trangThai: string; lyDoKhongXet: string | null }>("/phuc-tra/don", {
         method: "POST",
         body: {
@@ -238,8 +249,9 @@ export default function KetQuaCuaToi() {
               <div className="mt-1 text-lg font-semibold">{kq.soKH}</div>
             </Card>
             <Card>
-              <div className="text-sm text-slate-600">Điểm trung bình</div>
+              <div className="text-sm text-slate-600">Điểm tổng kết</div>
               <div className="mt-1 text-3xl font-semibold tabular-nums">{kq.diemTB.toFixed(2)}</div>
+              {kq.tenDe && <div className="mt-0.5 text-xs text-slate-600">{kq.tenDe}</div>}
             </Card>
             <Card>
               <div className="text-sm text-slate-600">Xếp loại</div>
@@ -255,7 +267,7 @@ export default function KetQuaCuaToi() {
             </Card>
           </div>
           <Card
-            tieuDe="Điểm từng động tác"
+            tieuDe={kq.tenDe ? `Điểm từng mục (${kq.tenDe})` : "Điểm từng động tác"}
             phai={
               kq.daKyNhan ? (
                 <StatusBadge mau="xanh">Đã ký nhận ({kq.thoiDiemKyNhan?.slice(0, 16) ?? "OK"})</StatusBadge>
@@ -271,7 +283,7 @@ export default function KetQuaCuaToi() {
               dong={kq.dongTac}
               cot={[
                 { tieuDe: "TT", o: (r) => r.thuTu, rong: "3rem" },
-                { tieuDe: "Động tác", o: (r) => r.tenDT },
+                { tieuDe: "Mục chấm", o: (r) => (r.phan ? `${r.tenDT} (${r.phan})` : r.tenDT) },
                 { tieuDe: "Điểm", o: (r) => (r.diem === null ? "–" : `${r.diem} / ${r.diemToiDa}`), canPhai: true },
                 { tieuDe: "Lỗi chính", o: (r) => r.loiChinh ?? "Không" },
                 ...(duocPhucTra

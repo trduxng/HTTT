@@ -5,6 +5,7 @@
 import { maGiaDanh, maHoaAes } from "../core/crypto.js";
 import { nowIso } from "../core/audit.js";
 import type { Db } from "../core/db.js";
+import { MAU_LOI_LY_THUYET, MAU_LOI_THUC_HANH, MUC_DE_THI_PHANG } from "./de_thi.js";
 import { taoRng } from "./rng.js";
 
 export const DAI_DOI = ["c1", "c2", "c3", "c4", "c5", "c6"] as const;
@@ -23,7 +24,7 @@ export const DONG_TAC = [
   ["DT07", "Chạy đều, đứng lại", "Chạy đều – Chạy! / Đứng lại – Đứng!", "Bước 85 cm, 170–180 bước/phút, thân người hơi ngả trước"],
 ] as const;
 
-const LOI_MAU = [
+export const LOI_MAU = [
   ["Sai tư thế", "Tư thế không đúng yêu cầu kỹ thuật"],
   ["Sai nhịp", "Thực hiện không đúng nhịp khẩu lệnh"],
   ["Thiếu dứt khoát", "Động tác chậm, thiếu dứt khoát"],
@@ -97,11 +98,15 @@ export function seedDanhMuc(db: Db): void {
   bai.run("BAI01", "Bãi tập số 1", "Sân tập A – khu huấn luyện", 2);
   bai.run("BAI02", "Bãi tập số 2", "Sân tập B – khu huấn luyện", 2);
 
-  const dt = ins("INSERT INTO DONGTAC VALUES (?,?,?,?,?,?)");
-  DONG_TAC.forEach(([ma, ten, kl, yc], i) => dt.run(ma, ten, kl, yc, 10, i + 1));
-
+  const dt = ins(
+    "INSERT INTO DONGTAC (MaDT, MaDe, TenDe, Phan, CauHoi, TenDT, KhauLenh, YeuCauKyThuat, DiemToiDa, ThuTu) VALUES (?,?,?,?,?,?,?,?,?,?)",
+  );
   const loi = ins("INSERT INTO LOIDONGTAC VALUES (?,?,?,?)");
-  DONG_TAC.forEach(([maDT], i) => LOI_MAU.forEach(([ten, mota], j) => loi.run(`L${i + 1}${j + 1}`, maDT, ten, mota)));
+  for (const m of MUC_DE_THI_PHANG) {
+    dt.run(m.maDT, m.maDe, m.tenDe, m.phan, m.cauHoi, m.tenDT, m.khauLenh, m.yeuCauKyThuat, m.diemToiDa, m.thuTu);
+    const mauLoi = m.phan === "Câu 1" ? MAU_LOI_LY_THUYET : MAU_LOI_THUC_HANH;
+    mauLoi.forEach(([ten, mota], j) => loi.run(`L_${m.maDT}_${j + 1}`, m.maDT, ten, mota));
+  }
 
   const xl = ins("INSERT INTO XEPLOAI VALUES (?,?,?,?)");
   XEP_LOAI.forEach((r) => xl.run(...r));

@@ -11,7 +11,7 @@ import { parseThoiDiem, type NguoiDungPhien } from "../../core/auth.js";
 import { maKiemTraPhieu } from "../../core/crypto.js";
 import type { Db } from "../../core/db.js";
 import { ApiError, duLieuSai, khongTimThay } from "../../core/errors.js";
-import { banCuaDot } from "../m03_plan/service.js";
+import { banCuaDot, dongBoBanMatKetNoi } from "../m03_plan/service.js";
 import { danhSachDot, dotMacDinh } from "../tong_quan/service.js";
 
 /** Quá 3 chu kỳ 60 giây (180 giây) không có tín hiệu heartbeat thì coi là mất kết nối. */
@@ -21,6 +21,7 @@ export type ChiTietDiemPhieu = {
   maDT: string;
   thuTu: number;
   tenDT: string;
+  diemToiDa?: number;
   diem: number;
   tenLoi: string | null;
 };
@@ -43,7 +44,7 @@ export type ThongTinPhieuDoiChieu = {
 function napChiTietPhieu(db: Db, soPhieu: string): ChiTietDiemPhieu[] {
   return db
     .prepare(
-      `SELECT dt.MaDT AS maDT, dt.ThuTu AS thuTu, dt.TenDT AS tenDT, ct.Diem AS diem, l.TenLoi AS tenLoi
+      `SELECT dt.MaDT AS maDT, dt.ThuTu AS thuTu, dt.TenDT AS tenDT, dt.DiemToiDa AS diemToiDa, ct.Diem AS diem, l.TenLoi AS tenLoi
          FROM CT_PHIEUCHAM ct
          JOIN DONGTAC dt ON dt.MaDT = ct.MaDT
          LEFT JOIN LOIDONGTAC l ON l.MaLoi = ct.MaLoi
@@ -56,6 +57,8 @@ function napChiTietPhieu(db: Db, soPhieu: string): ChiTietDiemPhieu[] {
 function tinhDiemTB(chiTiet: ChiTietDiemPhieu[]): number | null {
   if (chiTiet.length === 0) return null;
   const tong = chiTiet.reduce((acc, x) => acc + x.diem, 0);
+  const tongMax = chiTiet.reduce((acc, x) => acc + (x.diemToiDa ?? 0), 0);
+  if (tongMax > 0 && tongMax <= 10.01) return Math.round(tong * 100) / 100;
   return Math.round((tong / chiTiet.length) * 100) / 100;
 }
 
@@ -148,6 +151,7 @@ export function duLieuGiamSat(db: Db, soKHChon?: string, nowMs = Date.now()) {
       if (ms !== null && nowMs - ms > NGUONG_MAT_KET_NOI_MS) {
         trangThaiHieuLuc = "Mất kết nối";
         quaHanTinHieu = true;
+        dongBoBanMatKetNoi(db, b.MaBan);
       }
     }
     return {

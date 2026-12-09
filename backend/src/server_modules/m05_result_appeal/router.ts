@@ -63,19 +63,37 @@ export function m05KetQua(): Router {
     const ketQua = db
       .prepare(
         `SELECT kq.SoKH AS soKH, kq.DiemTB AS diemTB, xl.TenXL AS xepLoai, kq.PhaiKTLai AS phaiKTLai, kq.NgayDuyet AS ngayDuyet,
-                pc.MaBan AS maBan, pc.NgayCham AS ngayCham, pc.SoPhieu AS soPhieu
+                pc.MaBan AS maBan, pc.NgayCham AS ngayCham, pc.SoPhieu AS soPhieu, pc.MaDe AS maDe,
+                COALESCE((SELECT TenDe FROM DONGTAC WHERE MaDe = pc.MaDe LIMIT 1), pc.MaDe) AS tenDe
            FROM KETQUA kq JOIN XEPLOAI xl ON xl.MaXL = kq.MaXL
            LEFT JOIN PHIEUCHAM pc ON pc.SoKH = kq.SoKH AND pc.MaHV = kq.MaHV AND pc.TrangThai = 'Đã xác nhận'
           WHERE kq.SoKH = ? AND kq.MaHV = ? ORDER BY pc.LanKT DESC LIMIT 1`,
       )
-      .get(soKH, nd.maHV) as { soPhieu: string | null } & Record<string, unknown>;
-    const dongTac = db
-      .prepare(
-        `SELECT dt.ThuTu AS thuTu, dt.TenDT AS tenDT, dt.DiemToiDa AS diemToiDa, ct.Diem AS diem, l.TenLoi AS loiChinh
-           FROM DONGTAC dt LEFT JOIN CT_PHIEUCHAM ct ON ct.MaDT = dt.MaDT AND ct.SoPhieu = ?
-           LEFT JOIN LOIDONGTAC l ON l.MaLoi = ct.MaLoi ORDER BY dt.ThuTu`,
-      )
-      .all(ketQua.soPhieu);
+      .get(soKH, nd.maHV) as { soPhieu: string | null; maDe: string | null } & Record<string, unknown>;
+    const dongTac = ketQua?.maDe
+      ? db
+          .prepare(
+            `SELECT dt.MaDT AS maDT, dt.ThuTu AS thuTu, dt.Phan AS phan, dt.CauHoi AS cauHoi,
+                    dt.TenDT AS tenDT, dt.DiemToiDa AS diemToiDa, ct.Diem AS diem, l.TenLoi AS loiChinh
+               FROM DONGTAC dt LEFT JOIN CT_PHIEUCHAM ct ON ct.MaDT = dt.MaDT AND ct.SoPhieu = ?
+               LEFT JOIN LOIDONGTAC l ON l.MaLoi = ct.MaLoi
+              WHERE dt.MaDe = ?
+              ORDER BY dt.ThuTu`,
+          )
+          .all(ketQua.soPhieu, ketQua.maDe)
+      : ketQua?.soPhieu
+        ? db
+            .prepare(
+              `SELECT dt.MaDT AS maDT, dt.ThuTu AS thuTu, dt.Phan AS phan, dt.CauHoi AS cauHoi,
+                      dt.TenDT AS tenDT, dt.DiemToiDa AS diemToiDa, ct.Diem AS diem, l.TenLoi AS loiChinh
+                 FROM CT_PHIEUCHAM ct
+                 JOIN DONGTAC dt ON dt.MaDT = ct.MaDT
+                 LEFT JOIN LOIDONGTAC l ON l.MaLoi = ct.MaLoi
+                WHERE ct.SoPhieu = ?
+                ORDER BY dt.ThuTu`,
+            )
+            .all(ketQua.soPhieu)
+        : [];
     const kyNhanRow = db
       .prepare(
         `SELECT ThoiDiem FROM NHATKY_TRUYCAP

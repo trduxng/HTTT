@@ -7,7 +7,7 @@ import { ghiThayDoi, nowIso } from "../core/audit.js";
 import { dbPath } from "../core/config.js";
 import { maKiemTraKetQua } from "../core/crypto.js";
 import { initDb, type Db } from "../core/db.js";
-import { DAI_DOI, DONG_TAC, XEP_LOAI } from "./danh_muc.js";
+import { DAI_DOI, XEP_LOAI } from "./danh_muc.js";
 import { DOT_TRUOC } from "./phieu_mau.js";
 
 function timXepLoai(diemTB: number): string {
@@ -162,10 +162,10 @@ export function seedDuLieuGD2(db: Db): {
   const daCoPDK = db.prepare("SELECT 1 FROM PHIEUDANGKY WHERE SoPDK = 'PDK2612-01'").get();
   if (!daCoPDK) {
     const pdkConfigs = [
-      { soPDK: "PDK2612-01", maDV: "c3", ngayLap: "2026-12-01", ngayTap: "2026-12-04", buoi: "Chiều", maBai: "BAI01", maCB: "CB101", loiMau: ["L41", "L23"] },
-      { soPDK: "PDK2612-02", maDV: "c5", ngayLap: "2026-12-02", ngayTap: "2026-12-05", buoi: "Chiều", maBai: "BAI02", maCB: "CB102", loiMau: ["L52", "L71"] },
-      { soPDK: "PDK2612-03", maDV: "c2", ngayLap: "2026-12-05", ngayTap: "2026-12-08", buoi: "Sáng", maBai: "BAI01", maCB: "CB103", loiMau: ["L31", "L44"] },
-      { soPDK: "PDK2612-04", maDV: "c6", ngayLap: "2026-12-06", ngayTap: "2026-12-09", buoi: "Chiều", maBai: "BAI02", maCB: "CB104", loiMau: ["L62", "L41"] },
+      { soPDK: "PDK2612-01", maDV: "c3", ngayLap: "2026-12-01", ngayTap: "2026-12-04", buoi: "Chiều", maBai: "BAI01", maCB: "CB101", loiMau: ["L_DE04_4_1", "L_DE01_4_2"] },
+      { soPDK: "PDK2612-02", maDV: "c5", ngayLap: "2026-12-02", ngayTap: "2026-12-05", buoi: "Chiều", maBai: "BAI02", maCB: "CB102", loiMau: ["L_DE05_4_2", "L_DE07_4_1"] },
+      { soPDK: "PDK2612-03", maDV: "c2", ngayLap: "2026-12-05", ngayTap: "2026-12-08", buoi: "Sáng", maBai: "BAI01", maCB: "CB103", loiMau: ["L_DE03_4_1", "L_DE06_4_3"] },
+      { soPDK: "PDK2612-04", maDV: "c6", ngayLap: "2026-12-06", ngayTap: "2026-12-09", buoi: "Chiều", maBai: "BAI02", maCB: "CB104", loiMau: ["L_DE06_4_2", "L_DE04_4_2"] },
     ];
     const insPDK = db.prepare(
       "INSERT INTO PHIEUDANGKY (SoPDK, MaDV, NgayLap, NgayTap, Buoi, MaBai, MaCBHuongDan) VALUES (?,?,?,?,?,?,?)",
@@ -239,18 +239,19 @@ export function seedDuLieuGD2(db: Db): {
       const getCT = db.prepare("SELECT MaDT, Diem FROM CT_PHIEUCHAM WHERE SoPhieu = ?");
 
       db.transaction(() => {
-        // Đơn 1: Đã xử lý -> Điều chỉnh (cập nhật KETQUA hợp lệ qua trigger TH1 vì ghi PHIEUTRALOI trước)
+        // Đơn 1: Đã xử lý -> Điều chỉnh (lấy mục đầu tiên trong chính đề thi của HV để điều chỉnh, tính tổng điểm 10)
         const h1 = hvCuoi[0]!;
         const ct1 = getCT.all(h1.SoPhieu) as Array<{ MaDT: string; Diem: number }>;
-        const dt1 = ct1.find((c) => c.MaDT === "DT01")!;
-        const diemMoi1 = dt1.Diem >= 9 ? 7.5 : Math.min(10, dt1.Diem + 1.5);
+        const dt1 = ct1[0]!;
+        const max1 = (db.prepare("SELECT DiemToiDa FROM DONGTAC WHERE MaDT = ?").get(dt1.MaDT) as { DiemToiDa: number }).DiemToiDa;
+        const diemMoi1 = dt1.Diem >= max1 * 0.8 ? Math.max(0, Math.round((max1 * 0.5) * 4) / 4) : max1;
         insDon.run("DPT2502-M01", DOT_TRUOC, h1.MaHV, "2026-05-23", "Đủ điều kiện", "Đã xử lý", null, maNDTroLy, ts);
-        insCTDon.run("DPT2502-M01", "DT01", "Đề nghị xem lại điểm động tác Nghiêm, nghỉ");
+        insCTDon.run("DPT2502-M01", dt1.MaDT, "Đề nghị xem lại điểm mục này theo đáp án");
         insPTL.run("PTL2502-M01", "DPT2502-M01", "2026-05-24", h1.MaCB === "CB101" ? "CB102" : "CB101", "Điều chỉnh", maNDTroLy, ts);
-        insCTPTL.run("PTL2502-M01", "DT01", dt1.Diem, diemMoi1);
+        insCTPTL.run("PTL2502-M01", dt1.MaDT, dt1.Diem, diemMoi1);
 
-        const tongMoi = ct1.reduce((s, c) => s + (c.MaDT === "DT01" ? diemMoi1 : c.Diem), 0);
-        const diemTBMoi = Math.round((tongMoi / ct1.length) * 100) / 100;
+        const tongMoi = ct1.reduce((s, c) => s + (c.MaDT === dt1.MaDT ? diemMoi1 : c.Diem), 0);
+        const diemTBMoi = Math.round(tongMoi * 100) / 100;
         const maXLMoi = timXepLoai(diemTBMoi);
         const phaiKTLai = maXLMoi === "XL04" ? "C" : "K";
         const mktMoi = maKiemTraKetQua(DOT_TRUOC, h1.MaHV, diemTBMoi, maXLMoi, phaiKTLai, "Đã duyệt");
@@ -262,21 +263,25 @@ export function seedDuLieuGD2(db: Db): {
         // Đơn 2: Đã xử lý -> Giữ nguyên
         const h2 = hvCuoi[1]!;
         const ct2 = getCT.all(h2.SoPhieu) as Array<{ MaDT: string; Diem: number }>;
-        const dt2 = ct2.find((c) => c.MaDT === "DT02")!;
+        const dt2 = ct2[1] ?? ct2[0]!;
         insDon.run("DPT2502-M02", DOT_TRUOC, h2.MaHV, "2026-05-23", "Đủ điều kiện", "Đã xử lý", null, maNDTroLy, ts);
-        insCTDon.run("DPT2502-M02", "DT02", "Đề nghị đối chiếu ảnh minh chứng động tác Quay tại chỗ");
+        insCTDon.run("DPT2502-M02", dt2.MaDT, "Đề nghị đối chiếu ảnh minh chứng chấm điểm");
         insPTL.run("PTL2502-M02", "DPT2502-M02", "2026-05-24", h2.MaCB === "CB102" ? "CB103" : "CB102", "Giữ nguyên", maNDTroLy, ts);
-        insCTPTL.run("PTL2502-M02", "DT02", dt2.Diem, dt2.Diem);
+        insCTPTL.run("PTL2502-M02", dt2.MaDT, dt2.Diem, dt2.Diem);
         donPhucTra++;
 
-        // Đơn 3: Chờ phúc tra (đã phân công giám khảo khác lần 1, chờ chấm lại)
+        // Đơn 3: Chờ phúc tra (chọn mục thứ 3 trong phiếu chấm của HV)
         const h3 = hvCuoi[2]!;
+        const ct3 = getCT.all(h3.SoPhieu) as Array<{ MaDT: string; Diem: number }>;
+        const dt3 = ct3[2] ?? ct3[0]!;
         insDon.run("DPT2502-M03", DOT_TRUOC, h3.MaHV, "2026-05-25", "Đủ điều kiện", "Chờ phúc tra", null, maNDTroLy, ts);
-        insCTDon.run("DPT2502-M03", "DT04", "Đề nghị chấm lại nhịp đi đều");
+        insCTDon.run("DPT2502-M03", dt3.MaDT, "Đề nghị chấm lại phần thực hành");
         donPhucTra++;
 
         // Đơn 4: Không xem xét (vi phạm R1 quá hạn phúc tra)
         const h4 = hvCuoi[3]!;
+        const ct4 = getCT.all(h4.SoPhieu) as Array<{ MaDT: string; Diem: number }>;
+        const dt4 = ct4[ct4.length - 1]!;
         insDon.run(
           "DPT2502-M04",
           DOT_TRUOC,
@@ -288,7 +293,7 @@ export function seedDuLieuGD2(db: Db): {
           maNDTroLy,
           ts,
         );
-        insCTDon.run("DPT2502-M04", "DT05", "Nộp sau thời hạn quy định");
+        insCTDon.run("DPT2502-M04", dt4.MaDT, "Nộp sau thời hạn quy định");
         insPTL.run("PTL2502-M04", "DPT2502-M04", "2026-05-29", null, "Không xem xét", maNDTroLy, ts);
         donPhucTra++;
       })();
@@ -309,10 +314,11 @@ export function seedDuLieuGD2(db: Db): {
                 CASE WHEN dv.CapDV = 'Lớp' THEN dv.MaDVCapTren ELSE dv.MaDV END AS maDV,
                 ct.MaDT AS maDT,
                 COUNT(*) AS soLuot,
-                SUM(CASE WHEN ct.Diem >= 5 THEN 1 ELSE 0 END) AS soDat,
+                SUM(CASE WHEN ct.Diem >= dt.DiemToiDa * 0.5 THEN 1 ELSE 0 END) AS soDat,
                 SUM(CASE WHEN ct.MaLoi IS NOT NULL THEN 1 ELSE 0 END) AS soLoi
            FROM CT_PHIEUCHAM ct
            JOIN PHIEUCHAM pc ON pc.SoPhieu = ct.SoPhieu
+           JOIN DONGTAC dt ON dt.MaDT = ct.MaDT
            JOIN HOCVIEN hv ON hv.MaHV = pc.MaHV
            JOIN DONVI dv ON dv.MaDV = hv.MaDV
           WHERE pc.LanKT = 1 AND pc.TrangThai = 'Đã xác nhận'
@@ -366,7 +372,6 @@ export function seedDuLieuGD2(db: Db): {
     ).changes;
   })();
 
-  void DONG_TAC;
   return { dotMoi, lichKT, chiTieu, keHoachLT, phieuDangKy, phieuNhanXet, donPhucTra, phanTich, canhBao };
 }
 

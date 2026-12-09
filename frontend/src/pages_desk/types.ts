@@ -8,8 +8,18 @@ export type GiamKhaoGoi = {
   laToTruong: boolean;
 };
 
+export type DeThiGoi = {
+  maDe: string;
+  tenDe: string;
+};
+
 export type DongTacGoi = {
   maDT: string;
+  maDe?: string;
+  tenDe?: string;
+  phan?: string;
+  cauHoi?: string;
+  yeuCauKyThuat?: string;
   tenDT: string;
   khauLenh: string;
   diemToiDa: number;
@@ -35,6 +45,7 @@ export type GoiDanhMuc = {
   maBan: string;
   maBai: string;
   giamKhao: GiamKhaoGoi[];
+  deThi?: DeThiGoi[];
   dongTac: DongTacGoi[];
   loi: LoiGoi[];
   hocVien: HocVienGoi[];
@@ -55,6 +66,7 @@ export type PhieuLo = {
   maHV: string;
   lanKT: 1 | 2;
   maCB: string;
+  maDe?: string;
   maCBXacNhan: string;
   thoiDiemXacNhan: string;
   maKiemTra: string;

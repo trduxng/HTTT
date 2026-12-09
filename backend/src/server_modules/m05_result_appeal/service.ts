@@ -15,6 +15,10 @@ import { danhSachDot, dotMacDinh } from "../tong_quan/service.js";
 
 export type DongTacRef = {
   maDT: string;
+  maDe?: string;
+  tenDe?: string;
+  phan?: string;
+  cauHoi?: string;
   thuTu: number;
   tenDT: string;
   diemToiDa: number;
@@ -23,6 +27,8 @@ export type DongTacRef = {
 export type ChiTietDongTacKQ = {
   maDT: string;
   thuTu: number;
+  phan?: string;
+  cauHoi?: string;
   tenDT: string;
   diemToiDa: number;
   diem: number | null;
@@ -45,6 +51,8 @@ export type DongKetQua = {
   ngayDuyet: string | null;
   maCBDuyet: string | null;
   soPhieu: string | null;
+  maDe: string | null;
+  tenDe: string | null;
   maBan: string | null;
   ngayCham: string | null;
   tenGiamKhao: string | null;
@@ -58,8 +66,23 @@ export type TrangThaiDuyetDot = "chua-tinh" | "cho-duyet" | "da-duyet";
 
 function docDanhMucDongTac(db: Db): DongTacRef[] {
   return db
-    .prepare("SELECT MaDT AS maDT, ThuTu AS thuTu, TenDT AS tenDT, DiemToiDa AS diemToiDa FROM DONGTAC ORDER BY ThuTu")
+    .prepare(
+      `SELECT MaDT AS maDT, MaDe AS maDe, TenDe AS tenDe, Phan AS phan, CauHoi AS cauHoi,
+              ThuTu AS thuTu, TenDT AS tenDT, DiemToiDa AS diemToiDa
+         FROM DONGTAC ORDER BY MaDe, ThuTu`,
+    )
     .all() as DongTacRef[];
+}
+
+function cotDongTacTongHop(dongTacs: DongTacRef[]): DongTacRef[] {
+  const dsDe = new Set(dongTacs.map((d) => d.maDe || "DE01"));
+  if (dsDe.size <= 1) return dongTacs;
+  const maxThuTu = Math.max(4, ...dongTacs.map((d) => d.thuTu));
+  const cols: DongTacRef[] = [];
+  for (let i = 1; i <= maxThuTu; i++) {
+    cols.push({ maDT: `M${i}`, thuTu: i, tenDT: `Mục ${i}`, diemToiDa: 10 });
+  }
+  return cols;
 }
 
 export function danhSachKetQua(
@@ -91,7 +114,7 @@ export function danhSachKetQua(
               hv.MaDV, dv.TenDV,
               CASE WHEN dv.CapDV = 'Lớp' THEN dv.MaDVCapTren ELSE dv.MaDV END AS MaDaiDoi,
               kq.DiemTB, kq.MaXL, xl.TenXL, kq.PhaiKTLai, kq.TrangThaiDuyet, kq.NgayDuyet, kq.MaCBDuyet,
-              pc.SoPhieu, pc.MaBan, pc.NgayCham,
+              pc.SoPhieu, pc.MaDe, pc.MaBan, pc.NgayCham,
               gk.HoDem || ' ' || gk.Ten AS TenGK,
               tt.HoDem || ' ' || tt.Ten AS TenTT,
               mc.MaMC
@@ -121,6 +144,7 @@ export function danhSachKetQua(
     NgayDuyet: string | null;
     MaCBDuyet: string | null;
     SoPhieu: string | null;
+    MaDe: string | null;
     MaBan: string | null;
     NgayCham: string | null;
     TenGK: string | null;
@@ -153,15 +177,29 @@ export function danhSachKetQua(
     }
   }
 
+  const dtById = new Map(dongTacs.map((d) => [d.maDT, d]));
+
   return rows.map((r) => {
     const ctPhieu = r.SoPhieu ? ctMap.get(r.SoPhieu) : undefined;
+    let maDeThucTe = r.MaDe ?? null;
+    if (!maDeThucTe && ctPhieu && ctPhieu.size > 0) {
+      const firstKey = ctPhieu.keys().next().value;
+      if (firstKey) maDeThucTe = dtById.get(firstKey)?.maDe ?? null;
+    }
+    const dsTheoDe = maDeThucTe ? dongTacs.filter((d) => d.maDe === maDeThucTe) : dongTacs;
+    const mucCuaHV = dsTheoDe.length > 0 ? dsTheoDe : dongTacs;
+    const tenDe = mucCuaHV[0]?.tenDe ?? maDeThucTe ?? null;
+
     const diem: Record<string, number | null> = {};
-    const chiTietDongTac: ChiTietDongTacKQ[] = dongTacs.map((dt) => {
+    const chiTietDongTac: ChiTietDongTacKQ[] = mucCuaHV.map((dt) => {
       const hit = ctPhieu?.get(dt.maDT);
       diem[dt.maDT] = hit ? hit.diem : null;
+      diem[`M${dt.thuTu}`] = hit ? hit.diem : null;
       return {
         maDT: dt.maDT,
         thuTu: dt.thuTu,
+        phan: dt.phan,
+        cauHoi: dt.cauHoi,
         tenDT: dt.tenDT,
         diemToiDa: dt.diemToiDa,
         diem: hit ? hit.diem : null,
@@ -185,6 +223,8 @@ export function danhSachKetQua(
       ngayDuyet: r.NgayDuyet,
       maCBDuyet: r.MaCBDuyet,
       soPhieu: r.SoPhieu,
+      maDe: maDeThucTe,
+      tenDe,
       maBan: r.MaBan,
       ngayCham: r.NgayCham,
       tenGiamKhao: r.TenGK,
@@ -278,7 +318,7 @@ export function bangKetQuaDot(
     },
     dsDot: ds.map((d) => ({ soKH: d.SoKH, nhan: `${d.SoKH} · Đợt ${d.DotKT} năm học ${d.NamHoc}` })),
     dsDonVi,
-    dongTac: docDanhMucDongTac(db),
+    dongTac: cotDongTacTongHop(docDanhMucDongTac(db)),
     thongKe: {
       tongDuKiemTra,
       daDongBo,
@@ -379,7 +419,9 @@ export function tinhKetQuaDot(db: Db, nd: NguoiDungPhien, soKH: string) {
     .prepare("SELECT MaXL, DiemTu, DiemDen FROM XEPLOAI ORDER BY DiemTu DESC")
     .all() as Array<{ MaXL: string; DiemTu: number; DiemDen: number }>;
 
-  const stmtCT = db.prepare("SELECT Diem FROM CT_PHIEUCHAM WHERE SoPhieu = ?");
+  const stmtCT = db.prepare(
+    "SELECT ct.Diem, dt.DiemToiDa FROM CT_PHIEUCHAM ct JOIN DONGTAC dt ON dt.MaDT = ct.MaDT WHERE ct.SoPhieu = ?",
+  );
   const stmtUpsert = db.prepare(
     `INSERT INTO KETQUA (SoKH, MaHV, DiemTB, MaXL, PhaiKTLai, NgayDuyet, TrangThaiDuyet, MaCBDuyet, MaKiemTra)
      VALUES (?, ?, ?, ?, ?, NULL, 'Chờ duyệt', NULL, ?)
@@ -396,10 +438,14 @@ export function tinhKetQuaDot(db: Db, nd: NguoiDungPhien, soKH: string) {
   let soKetQua = 0;
   db.transaction(() => {
     for (const p of phieus) {
-      const cts = stmtCT.all(p.SoPhieu) as Array<{ Diem: number }>;
+      const cts = stmtCT.all(p.SoPhieu) as Array<{ Diem: number; DiemToiDa: number }>;
       if (cts.length === 0) continue;
       const tong = cts.reduce((s, c) => s + c.Diem, 0);
-      const diemTB = Math.round((tong / cts.length) * 100) / 100;
+      const tongMax = cts.reduce((s, c) => s + c.DiemToiDa, 0);
+      const diemTB =
+        tongMax > 0 && tongMax <= 10.01
+          ? Math.round(tong * 100) / 100
+          : Math.round((tong / cts.length) * 100) / 100;
       const maXL = timXepLoai(dsXepLoai, diemTB);
       const phaiKTLai = maXL === "XL04" ? "C" : "K";
       const maKiemTra = maKiemTraKetQua(maKH, p.MaHV, diemTB, maXL, phaiKTLai, "Chờ duyệt");

@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import Bc0MoBan from "./Bc0MoBan";
+import Bc0MoBan, { donDuLieuBoCuKhiNangCap, kiemTraHopLeGoi, laGoiBoCu } from "./Bc0MoBan";
 import Bc1ChamDiem from "./Bc1ChamDiem";
 import Bc2XacNhan from "./Bc2XacNhan";
 import Bc3DongBo from "./Bc3DongBo";
@@ -25,6 +25,8 @@ export default function DeskApp() {
   const [giamKhao, setGiamKhao] = useState<GiamKhaoGoi | null>(null);
   const [tab, setTab] = useState<TabBanCham>("cham-diem");
   const [online, setOnline] = useState<boolean>(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
+  const [ketNoiMayChu, setKetNoiMayChu] = useState<boolean | null>(null);
+  const [trangThaiServer, setTrangThaiServer] = useState<string | null>(null);
   const [phieuList, setPhieuList] = useState<PhieuChamRecord[]>([]);
   const [dangKhoiTao, setDangKhoiTao] = useState(true);
 
@@ -35,29 +37,75 @@ export default function DeskApp() {
     setPhieuList(list);
   }, []);
 
+  const [canhBaoNangCapGoi, setCanhBaoNangCapGoi] = useState<string | null>(null);
+
   useEffect(() => {
     void yeuCauLuuTruBenVung();
     if (typeof indexedDB === "undefined") {
       setDangKhoiTao(false);
       return;
     }
-    deskDb.GOI_DANHMUC.orderBy("napLuc")
-      .reverse()
-      .first()
-      .then((g) => {
-        if (g) {
-          setGoi(g);
-          return taiPhieu(g.soKH);
+    const khoiTao = async () => {
+      const g = await deskDb.GOI_DANHMUC.orderBy("napLuc").reverse().first();
+      if (!g) return;
+
+      let goiDung: GoiDanhMucRecord | null = g;
+      if (laGoiBoCu(g)) {
+        let daNangCap = false;
+        if (typeof navigator === "undefined" || navigator.onLine) {
+          try {
+            const res = await fetch(`/api/desk/package/${encodeURIComponent(g.maBan)}`, {
+              credentials: "same-origin",
+            });
+            if (res.ok) {
+              const raw = (await res.json()) as unknown;
+              const goiMoi = await kiemTraHopLeGoi(raw);
+              if (!laGoiBoCu(goiMoi)) {
+                goiDung = { ...goiMoi, napLuc: new Date().toISOString() };
+                await deskDb.GOI_DANHMUC.put(goiDung);
+                await donDuLieuBoCuKhiNangCap();
+                daNangCap = true;
+              }
+            }
+          } catch {
+            /* bỏ qua nếu ngoại tuyến hoặc chưa đăng nhập troly */
+          }
         }
-        return undefined;
-      })
+        if (!daNangCap) {
+          const phieuCon = await deskDb.PHIEUCHAM.filter(
+            (p) => (p.TrangThai === "Đã xác nhận" || p.TrangThai === "Vắng có lý do") && p.DaDongBo === 0,
+          ).count();
+          if (phieuCon === 0) {
+            await deskDb.GOI_DANHMUC.clear();
+            await donDuLieuBoCuKhiNangCap();
+            goiDung = null;
+            setCanhBaoNangCapGoi(
+              "Hệ thống đã cập nhật bộ 10 đề thi mới (ĐỀ 01–ĐỀ 10). Vui lòng nạp lại gói từ máy chủ (hoặc chọn tệp goi_BANxx.json mới) trước khi vào bàn chấm.",
+            );
+          } else {
+            setCanhBaoNangCapGoi(
+              "Đang dùng gói đề cũ trong bộ nhớ trình duyệt. Hãy đồng bộ hết phiếu chờ rồi về BC-0 nạp lại gói 10 đề mới.",
+            );
+          }
+        }
+      }
+
+      if (goiDung) {
+        setGoi(goiDung);
+        await taiPhieu(goiDung.soKH);
+      }
+    };
+    khoiTao()
       .catch(() => undefined)
       .finally(() => setDangKhoiTao(false));
   }, [taiPhieu]);
 
   useEffect(() => {
     const onOnline = () => setOnline(true);
-    const onOffline = () => setOnline(false);
+    const onOffline = () => {
+      setOnline(false);
+      setKetNoiMayChu(false);
+    };
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
     return () => {
@@ -111,24 +159,85 @@ export default function DeskApp() {
     return () => window.clearTimeout(t);
   }, [thongBaoTuGui]);
 
-  // Heartbeat 60 giây khi đã mở bàn và trực tuyến
+  // Đồng bộ trạng thái bàn chấm với máy chủ (30 giây/lần khi đã mở gói + gửi ngay khi đổi số phiếu chờ hoặc đóng tab).
   useEffect(() => {
-    if (!goi || !giamKhao || !online) return;
-    const guiHeartbeat = async () => {
-      if (!goi.khoaKy) return; // Gói cũ chưa có khoá ký: máy chủ sẽ từ chối, cần xuất lại gói.
-      const b = { maBan: goi.maBan, trangThai: "Trực tuyến", soLuotChoDongBo: soChoDongBo, thoiDiem: new Date().toISOString() };
-      const chuKy = await hmacSha256Hex(goi.khoaKy, noiDungTinHieu(b));
-      await fetch("/api/desk/heartbeat", {
+    if (!goi) return;
+    if (!online) {
+      setKetNoiMayChu(false);
+      return;
+    }
+    let huy = false;
+    const khoaKy = goi.khoaKy;
+
+    const guiHeartbeat = async (trangThaiGui: "Trực tuyến" | "Mất kết nối" = "Trực tuyến") => {
+      if (!khoaKy) {
+        try {
+          const ping = await fetch("/api/suc-khoe", { credentials: "same-origin" });
+          if (!huy) setKetNoiMayChu(ping.ok);
+        } catch {
+          if (!huy) setKetNoiMayChu(false);
+        }
+        return;
+      }
+      const b = {
+        maBan: goi.maBan,
+        trangThai: trangThaiGui,
+        soLuotChoDongBo: soChoDongBo,
+        thoiDiem: new Date().toISOString(),
+      };
+      const chuKy = await hmacSha256Hex(khoaKy, noiDungTinHieu(b));
+      const res = await fetch("/api/desk/heartbeat", {
         method: "POST",
         credentials: "same-origin",
+        keepalive: true,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...b, chuKy }),
-      }).catch(() => undefined);
+      });
+      if (!huy) {
+        if (res.ok) {
+          setKetNoiMayChu(true);
+          const body = (await res.json().catch(() => ({}))) as { trangThai?: string };
+          if (typeof body.trangThai === "string") setTrangThaiServer(body.trangThai);
+        } else {
+          setKetNoiMayChu(false);
+        }
+      }
     };
-    void guiHeartbeat().catch(() => undefined);
-    const timer = window.setInterval(() => void guiHeartbeat().catch(() => undefined), 60_000);
-    return () => window.clearInterval(timer);
-  }, [goi, giamKhao, online, soChoDongBo]);
+
+    const onPageHide = () => {
+      if (!khoaKy || !navigator.onLine) return;
+      const b = {
+        maBan: goi.maBan,
+        trangThai: "Mất kết nối",
+        soLuotChoDongBo: soChoDongBo,
+        thoiDiem: new Date().toISOString(),
+      };
+      void hmacSha256Hex(khoaKy, noiDungTinHieu(b)).then((chuKy) =>
+        fetch("/api/desk/heartbeat", {
+          method: "POST",
+          credentials: "same-origin",
+          keepalive: true,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...b, chuKy }),
+        }).catch(() => undefined),
+      );
+    };
+
+    void guiHeartbeat("Trực tuyến").catch(() => {
+      if (!huy) setKetNoiMayChu(false);
+    });
+    const timer = window.setInterval(() => {
+      void guiHeartbeat("Trực tuyến").catch(() => {
+        if (!huy) setKetNoiMayChu(false);
+      });
+    }, 30_000);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      huy = true;
+      window.clearInterval(timer);
+      window.removeEventListener("pagehide", onPageHide);
+    };
+  }, [goi, online, soChoDongBo]);
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-950">
@@ -152,12 +261,25 @@ export default function DeskApp() {
           <div className="flex flex-wrap items-center gap-3 text-base font-semibold">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold ${
-                online ? "bg-emerald-100 text-emerald-950" : "bg-slate-200 text-slate-900"
+                !online
+                  ? "bg-slate-200 text-slate-900"
+                  : ketNoiMayChu === false
+                    ? "bg-red-100 text-red-900"
+                    : "bg-emerald-100 text-emerald-950"
               }`}
             >
-              <span className={`h-2.5 w-2.5 rounded-full ${online ? "bg-emerald-600" : "bg-slate-600"}`} />
-              {online ? "Trực tuyến" : "Ngoại tuyến"}
+              <span
+                className={`h-2.5 w-2.5 rounded-full ${
+                  !online ? "bg-slate-600" : ketNoiMayChu === false ? "bg-red-600" : "bg-emerald-600"
+                }`}
+              />
+              {!online ? "Ngoại tuyến" : ketNoiMayChu === false ? "Mất kết nối máy chủ" : "Trực tuyến"}
             </span>
+            {goi && (trangThaiServer === "Ngoại tuyến" || trangThaiServer === "Hỏng") && (
+              <span className="rounded-full bg-red-100 px-3 py-1 text-sm font-bold text-red-900">
+                Máy chủ đánh dấu bàn: {trangThaiServer}
+              </span>
+            )}
             {goi && (
               <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-bold text-amber-950">
                 Chờ gửi: {soChoDongBo}
@@ -185,17 +307,25 @@ export default function DeskApp() {
           Đang tải dữ liệu bàn chấm...
         </div>
       ) : !goi || !giamKhao ? (
-        <Bc0MoBan
-          goiHienTai={goi}
-          onNapGoi={(g) => {
-            setGoi(g);
-            void taiPhieu(g.soKH);
-          }}
-          onDangNhapThanhCong={(gk) => {
-            setGiamKhao(gk);
-            setTab("cham-diem");
-          }}
-        />
+        <div className="space-y-4">
+          {canhBaoNangCapGoi && (
+            <div role="status" className="mx-auto mt-4 max-w-2xl rounded-lg border-2 border-amber-600 bg-amber-50 px-4 py-3 text-base font-semibold text-amber-950">
+              {canhBaoNangCapGoi}
+            </div>
+          )}
+          <Bc0MoBan
+            goiHienTai={goi}
+            onNapGoi={(g) => {
+              setCanhBaoNangCapGoi(null);
+              setGoi(g);
+              void taiPhieu(g.soKH);
+            }}
+            onDangNhapThanhCong={(gk) => {
+              setGiamKhao(gk);
+              setTab("cham-diem");
+            }}
+          />
+        </div>
       ) : (
         <main className="mx-auto max-w-7xl space-y-4 p-4">
           {thongBaoTuGui && (

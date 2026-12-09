@@ -22,7 +22,7 @@ type Props = {
   onDangNhapThanhCong: (gk: GiamKhaoGoi) => void;
 };
 
-async function kiemTraHopLeGoi(raw: unknown): Promise<GoiDanhMuc> {
+export async function kiemTraHopLeGoi(raw: unknown): Promise<GoiDanhMuc> {
   if (!raw || typeof raw !== "object") {
     throw new Error("Tệp không phải JSON gói danh mục hợp lệ");
   }
@@ -39,6 +39,45 @@ async function kiemTraHopLeGoi(raw: unknown): Promise<GoiDanhMuc> {
     throw new Error("Sai mã băm toàn vẹn (SHA-256) của gói danh mục — từ chối nạp!");
   }
   return obj as unknown as GoiDanhMuc;
+}
+
+export function laGoiBoCu(goi: Pick<GoiDanhMuc, "deThi" | "dongTac">): boolean {
+  const chuaCoDe = (!Array.isArray(goi.deThi) || goi.deThi.length === 0) && !goi.dongTac.some((d) => Boolean(d.maDe) || /^DE\d+_/.test(d.maDT));
+  const banChuaThuGon = goi.deThi?.length === 10 && goi.dongTac.length !== 40;
+  return chuaCoDe || banChuaThuGon;
+}
+
+export async function donDuLieuBoCuKhiNangCap(): Promise<void> {
+  try {
+    if (typeof localStorage !== "undefined") {
+      const keysToDelete: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith("httt_bc1_nhap:")) {
+          const raw = localStorage.getItem(k) ?? "";
+          if (!raw.includes('"maDe"') && /"DT0[1-7]"/.test(raw)) keysToDelete.push(k);
+        }
+      }
+      for (const k of keysToDelete) localStorage.removeItem(k);
+    }
+  } catch {
+    /* bỏ qua */
+  }
+  try {
+    const chuaXN = await deskDb.PHIEUCHAM.where("TrangThai").equals("Chưa xác nhận").toArray();
+    for (const p of chuaXN) {
+      const cts = await deskDb.CT_PHIEUCHAM.where("SoPhieu").equals(p.SoPhieu).toArray();
+      if (!p.MaDe && cts.length > 0 && cts.every((c) => /^DT0\d$/.test(c.MaDT))) {
+        await deskDb.transaction("rw", deskDb.PHIEUCHAM, deskDb.CT_PHIEUCHAM, deskDb.MINHCHUNG, async () => {
+          await deskDb.CT_PHIEUCHAM.where("SoPhieu").equals(p.SoPhieu).delete();
+          await deskDb.MINHCHUNG.where("SoPhieu").equals(p.SoPhieu).delete();
+          await deskDb.PHIEUCHAM.delete(p.SoPhieu);
+        });
+      }
+    }
+  } catch {
+    /* bỏ qua */
+  }
 }
 
 export default function Bc0MoBan({ goiHienTai, onNapGoi, onDangNhapThanhCong }: Props) {
@@ -64,8 +103,12 @@ export default function Bc0MoBan({ goiHienTai, onNapGoi, onDangNhapThanhCong }: 
   const luuGoiVaoDb = async (goi: GoiDanhMuc) => {
     const rec: GoiDanhMucRecord = { ...goi, napLuc: new Date().toISOString() };
     await deskDb.GOI_DANHMUC.put(rec);
+    if (!laGoiBoCu(goi)) {
+      await donDuLieuBoCuKhiNangCap();
+    }
     onNapGoi(rec);
-    setThongBao(`Đã nạp gói bàn ${rec.maBan} · Đợt ${rec.soKH} (${rec.hocVien.length} học viên) — mã băm hợp lệ.`);
+    const thongTinDe = goi.deThi?.length ? ` · ${goi.deThi.length} đề (${goi.dongTac.length} mục)` : "";
+    setThongBao(`Đã nạp gói bàn ${rec.maBan} · Đợt ${rec.soKH}${thongTinDe} (${rec.hocVien.length} học viên) — mã băm hợp lệ.`);
     setLoi(null);
   };
 
@@ -245,8 +288,15 @@ export default function Bc0MoBan({ goiHienTai, onNapGoi, onDangNhapThanhCong }: 
                   <div className="font-bold">{goiHienTai.hocVien.length}</div>
                 </div>
               </div>
-              <div className="mt-2 truncate font-mono text-sm text-slate-800">
-                SHA-256: {goiHienTai.maBam.slice(0, 24)}...
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span className="font-mono text-slate-800">
+                  SHA-256: {goiHienTai.maBam.slice(0, 24)}...
+                </span>
+                <span className={`rounded px-2 py-0.5 font-semibold ${laGoiBoCu(goiHienTai) ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-950"}`}>
+                  {goiHienTai.deThi?.length
+                    ? `Bộ ${goiHienTai.deThi.length} đề (${goiHienTai.dongTac.length} mục chấm)`
+                    : "Gói cũ 7 động tác — hãy bấm Tải gói từ máy chủ hoặc Chọn tệp JSON mới"}
+                </span>
               </div>
             </div>
           )}

@@ -18,6 +18,7 @@ type DongTacRef = { maDT: string; thuTu: number; tenDT: string; diemToiDa: numbe
 type ChiTietDT = {
   maDT: string;
   thuTu: number;
+  phan?: string;
   tenDT: string;
   diemToiDa: number;
   diem: number | null;
@@ -36,6 +37,8 @@ type DongKQ = {
   trangThaiDuyet: string;
   ngayDuyet: string | null;
   soPhieu: string | null;
+  maDe?: string | null;
+  tenDe?: string | null;
   maBan: string | null;
   ngayCham: string | null;
   tenGiamKhao: string | null;
@@ -297,13 +300,17 @@ export default function KetQuaDot() {
     { tieuDe: "Mã HV", o: (r) => <span className="font-mono text-xs font-medium">{r.maHV}</span> },
     { tieuDe: "Họ và tên", o: (r) => <span className="font-medium text-slate-900">{r.hoTen}</span> },
     { tieuDe: "Đơn vị", o: (r) => r.tenDV },
+    { tieuDe: "Đề", o: (r) => <span className="font-mono text-xs text-slate-700">{r.maDe ?? "–"}</span> },
     ...dongTacs.map((dt): Cot<DongKQ> => ({
-      tieuDe: `ĐT${dt.thuTu}`,
-      o: (r) => (r.diem[dt.maDT] === null || r.diem[dt.maDT] === undefined ? "–" : r.diem[dt.maDT]),
+      tieuDe: dt.maDT.startsWith("M") ? `Mục ${dt.thuTu}` : `ĐT${dt.thuTu}`,
+      o: (r) => {
+        const val = r.diem[dt.maDT] ?? r.diem[`M${dt.thuTu}`];
+        return val === null || val === undefined ? "–" : val;
+      },
       canPhai: true,
     })),
     {
-      tieuDe: "ĐTB",
+      tieuDe: "Tổng điểm",
       o: (r) => <span className="font-semibold text-blue-900">{r.diemTB.toFixed(2)}</span>,
       canPhai: true,
     },
@@ -473,6 +480,9 @@ export default function KetQuaDot() {
                     <div>
                       Bàn chấm: <strong className="text-slate-900">{dongChon.maBan ?? "–"}</strong>
                     </div>
+                    <div>
+                      Đề thi: <strong className="text-slate-900">{dongChon.tenDe ?? dongChon.maDe ?? "–"}</strong>
+                    </div>
                     <div>Giám khảo: {dongChon.tenGiamKhao ?? "–"}</div>
                     <div>Tổ trưởng: {dongChon.tenToTruong ?? "–"}</div>
                     <div>Ngày chấm: {fmtNgay(dongChon.ngayCham)}</div>
@@ -480,7 +490,9 @@ export default function KetQuaDot() {
                   </div>
 
                   <div>
-                    <h3 className="mb-2 text-xs font-semibold uppercase text-slate-600">Điểm 7 động tác</h3>
+                    <h3 className="mb-2 text-xs font-semibold uppercase text-slate-600">
+                      Chi tiết điểm ({dongChon.tenDe ?? "từng mục"})
+                    </h3>
                     <div className="divide-y divide-slate-100 rounded border border-slate-200 text-xs">
                       {dongChon.chiTietDongTac.map((ct) => (
                         <div key={ct.maDT} className="flex items-center justify-between gap-2 px-3 py-1.5">
@@ -488,6 +500,7 @@ export default function KetQuaDot() {
                             <div className="font-medium text-slate-800">
                               {ct.thuTu}. {ct.tenDT}
                             </div>
+                            {ct.phan && <div className="text-[11px] text-slate-500">{ct.phan}</div>}
                             {ct.tenLoi && <div className="text-red-700">Lỗi: {ct.tenLoi}</div>}
                           </div>
                           <div className="font-semibold tabular-nums text-slate-900">

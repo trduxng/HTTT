@@ -170,10 +170,11 @@ export function TheDanhMuc() {
         ];
       case "dong-tac":
         return [
-          { tieuDe: "Thứ tự", o: (r) => String(r.thuTu), canPhai: true },
+          { tieuDe: "Đề", o: (r) => <span className="font-mono text-xs">{String(r.maDe ?? "DE01")}</span> },
+          { tieuDe: "TT", o: (r) => String(r.thuTu), canPhai: true },
           { tieuDe: "Mã", o: (r) => <span className="font-medium">{String(r.maDT)}</span> },
-          { tieuDe: "Tên động tác", o: (r) => String(r.tenDT) },
-          { tieuDe: "Khẩu lệnh", o: (r) => String(r.khauLenh) },
+          { tieuDe: "Phần", o: (r) => String(r.phan ?? "") },
+          { tieuDe: "Mục chấm", o: (r) => String(r.tenDT) },
           { tieuDe: "Điểm tối đa", o: (r) => String(r.diemToiDa), canPhai: true },
           nutSua,
         ];
@@ -412,24 +413,32 @@ export function TheDanhMuc() {
           {loai === "dong-tac" && (
             <>
               <div className="grid grid-cols-2 gap-3">
-                <O nhan="Mã động tác">
+                <O nhan="Mã mục chấm">
                   <input value={form.maDT ?? ""} onChange={(e) => dat("maDT", e.target.value)} disabled={!!dangSuaMa} className={`${kieuInput} disabled:bg-slate-100`} required />
                 </O>
-                <O nhan="Thứ tự (1–7)">
-                  <input type="number" min={1} max={7} value={form.thuTu ?? ""} onChange={(e) => dat("thuTu", e.target.value)} className={kieuInput} required />
+                <O nhan="Thứ tự (1–10)">
+                  <input type="number" min={1} max={10} value={form.thuTu ?? ""} onChange={(e) => dat("thuTu", e.target.value)} className={kieuInput} required />
                 </O>
               </div>
-              <O nhan="Tên động tác">
+              <div className="grid grid-cols-2 gap-3">
+                <O nhan="Mã đề">
+                  <input value={form.maDe ?? "DE01"} onChange={(e) => dat("maDe", e.target.value)} className={kieuInput} />
+                </O>
+                <O nhan="Phần">
+                  <input value={form.phan ?? "Lý thuyết"} onChange={(e) => dat("phan", e.target.value)} className={kieuInput} />
+                </O>
+              </div>
+              <O nhan="Tên mục chấm / động tác">
                 <input value={form.tenDT ?? ""} onChange={(e) => dat("tenDT", e.target.value)} className={kieuInput} required />
               </O>
-              <O nhan="Khẩu lệnh">
+              <O nhan="Khẩu lệnh / nội dung ngắn">
                 <input value={form.khauLenh ?? ""} onChange={(e) => dat("khauLenh", e.target.value)} className={kieuInput} required />
               </O>
-              <O nhan="Yêu cầu kỹ thuật">
+              <O nhan="Yêu cầu kỹ thuật / đáp án">
                 <input value={form.yeuCauKyThuat ?? ""} onChange={(e) => dat("yeuCauKyThuat", e.target.value)} className={kieuInput} required />
               </O>
               <O nhan="Điểm tối đa">
-                <input type="number" step="0.5" min={1} value={form.diemToiDa ?? "10"} onChange={(e) => dat("diemToiDa", e.target.value)} className={kieuInput} required />
+                <input type="number" step="0.25" min={0.25} max={10} value={form.diemToiDa ?? "1"} onChange={(e) => dat("diemToiDa", e.target.value)} className={kieuInput} required />
               </O>
             </>
           )}

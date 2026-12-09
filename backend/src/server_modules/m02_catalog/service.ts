@@ -149,12 +149,13 @@ export function xemDanhMuc(db: Db, nd: NguoiDungPhien, loai: LoaiDanhMuc, opts: 
     case "dong-tac": {
       const rows = db
         .prepare(
-          `SELECT MaDT AS maDT, TenDT AS tenDT, KhauLenh AS khauLenh, YeuCauKyThuat AS yeuCauKyThuat,
+          `SELECT MaDT AS maDT, MaDe AS maDe, TenDe AS tenDe, Phan AS phan, CauHoi AS cauHoi,
+                  TenDT AS tenDT, KhauLenh AS khauLenh, YeuCauKyThuat AS yeuCauKyThuat,
                   DiemToiDa AS diemToiDa, ThuTu AS thuTu
-             FROM DONGTAC ORDER BY ThuTu`,
+             FROM DONGTAC ORDER BY MaDe, ThuTu`,
         )
         .all() as Array<Record<string, unknown>>;
-      return q ? rows.filter((r) => `${r.maDT} ${r.tenDT}`.toLowerCase().includes(q)) : rows;
+      return q ? rows.filter((r) => `${r.maDT} ${r.maDe} ${r.tenDe} ${r.tenDT}`.toLowerCase().includes(q)) : rows;
     }
     case "loi-dong-tac": {
       const rows = db
@@ -252,16 +253,20 @@ export function themDanhMuc(db: Db, nd: NguoiDungPhien, loai: LoaiDanhMuc, body:
         }
         case "dong-tac": {
           const maDT = str(body.maDT, "Mã động tác");
+          const maDe = str(body.maDe, "Mã đề", false) || "DE01";
+          const tenDe = str(body.tenDe, "Tên đề", false) || maDe;
+          const phan = str(body.phan, "Phần", false) || "Lý thuyết";
+          const cauHoi = str(body.cauHoi, "Câu hỏi", false) || "";
           const tenDT = str(body.tenDT, "Tên động tác");
           const khauLenh = str(body.khauLenh, "Khẩu lệnh");
           const yeuCauKyThuat = str(body.yeuCauKyThuat, "Yêu cầu kỹ thuật");
           const diemToiDa = num(body.diemToiDa, "Điểm tối đa");
           const thuTu = num(body.thuTu, "Thứ tự");
           db.prepare(
-            "INSERT INTO DONGTAC (MaDT, TenDT, KhauLenh, YeuCauKyThuat, DiemToiDa, ThuTu) VALUES (?, ?, ?, ?, ?, ?)",
-          ).run(maDT, tenDT, khauLenh, yeuCauKyThuat, diemToiDa, thuTu);
+            "INSERT INTO DONGTAC (MaDT, MaDe, TenDe, Phan, CauHoi, TenDT, KhauLenh, YeuCauKyThuat, DiemToiDa, ThuTu) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          ).run(maDT, maDe, tenDe, phan, cauHoi, tenDT, khauLenh, yeuCauKyThuat, diemToiDa, thuTu);
           ghiThayDoi(db, "DONGTAC", maDT, "TaoMoi", null, tenDT, nd.maND, "Thêm danh mục động tác");
-          return { maDT, tenDT, khauLenh, yeuCauKyThuat, diemToiDa, thuTu };
+          return { maDT, maDe, tenDe, phan, cauHoi, tenDT, khauLenh, yeuCauKyThuat, diemToiDa, thuTu };
         }
         case "loi-dong-tac": {
           const maLoi = str(body.maLoi, "Mã lỗi");
@@ -376,16 +381,20 @@ export function suaDanhMuc(db: Db, nd: NguoiDungPhien, loai: LoaiDanhMuc, ma: st
         case "dong-tac": {
           const cu = db.prepare("SELECT * FROM DONGTAC WHERE MaDT = ?").get(ma) as Record<string, unknown> | undefined;
           if (!cu) throw khongTimThay("động tác");
+          const maDe = str(body.maDe, "Mã đề", false) || (typeof cu.MaDe === "string" ? cu.MaDe : "DE01");
+          const tenDe = str(body.tenDe, "Tên đề", false) || (typeof cu.TenDe === "string" ? cu.TenDe : maDe);
+          const phan = str(body.phan, "Phần", false) || (typeof cu.Phan === "string" ? cu.Phan : "Lý thuyết");
+          const cauHoi = str(body.cauHoi, "Câu hỏi", false) || (typeof cu.CauHoi === "string" ? cu.CauHoi : "");
           const tenDT = str(body.tenDT, "Tên động tác");
           const khauLenh = str(body.khauLenh, "Khẩu lệnh");
           const yeuCauKyThuat = str(body.yeuCauKyThuat, "Yêu cầu kỹ thuật");
           const diemToiDa = num(body.diemToiDa, "Điểm tối đa");
           const thuTu = num(body.thuTu, "Thứ tự");
           db.prepare(
-            "UPDATE DONGTAC SET TenDT = ?, KhauLenh = ?, YeuCauKyThuat = ?, DiemToiDa = ?, ThuTu = ? WHERE MaDT = ?",
-          ).run(tenDT, khauLenh, yeuCauKyThuat, diemToiDa, thuTu, ma);
+            "UPDATE DONGTAC SET MaDe = ?, TenDe = ?, Phan = ?, CauHoi = ?, TenDT = ?, KhauLenh = ?, YeuCauKyThuat = ?, DiemToiDa = ?, ThuTu = ? WHERE MaDT = ?",
+          ).run(maDe, tenDe, phan, cauHoi, tenDT, khauLenh, yeuCauKyThuat, diemToiDa, thuTu, ma);
           ghiThayDoi(db, "DONGTAC", ma, "CapNhat", String(cu.TenDT), tenDT, nd.maND, "Sửa danh mục động tác");
-          return { maDT: ma, tenDT, khauLenh, yeuCauKyThuat, diemToiDa, thuTu };
+          return { maDT: ma, maDe, tenDe, phan, cauHoi, tenDT, khauLenh, yeuCauKyThuat, diemToiDa, thuTu };
         }
         case "loi-dong-tac": {
           const cu = db.prepare("SELECT * FROM LOIDONGTAC WHERE MaLoi = ?").get(ma) as Record<string, string> | undefined;

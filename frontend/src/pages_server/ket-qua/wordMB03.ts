@@ -126,7 +126,16 @@ export async function taiWordMB03(d: DuLieuMB03, tenTep: string): Promise<void> 
   const soDT = d.dongTac.length;
   const rongDT = soDT > 0 ? Math.floor(91 / soDT) : 13;
   const rongConLaiDT = rongDT * soDT;
-  const cotTieuDe = ["TT", "Mã HV", "Họ và tên", "Đơn vị", ...d.dongTac.map((dt) => `ĐT${dt.thuTu}`), "ĐTB", "Xếp loại", "Trạng thái"];
+  const cotTieuDe = [
+    "TT",
+    "Mã HV",
+    "Họ và tên",
+    "Đơn vị",
+    ...d.dongTac.map((dt) => (dt.maDT.startsWith("M") ? `Mục ${dt.thuTu}` : `ĐT${dt.thuTu}`)),
+    "Tổng/ĐTB",
+    "Xếp loại",
+    "Trạng thái",
+  ];
   const cotRong = [
     10,
     22,

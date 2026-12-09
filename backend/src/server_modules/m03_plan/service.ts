@@ -188,9 +188,13 @@ export function banCuaDot(db: Db, soKH: string): Set<string> {
   return kq;
 }
 
+export function dongBoBanMatKetNoi(db: Db, maBan: string): void {
+  db.prepare("UPDATE BANCHAM SET TrangThai = 'Mất kết nối' WHERE MaBan = ? AND TrangThai = 'Trực tuyến'").run(maBan);
+}
+
 /**
  * Trạng thái hiệu lực các bàn của một đợt (dùng chung cho Tổng quan): bàn đang "Trực tuyến" mà quá 3 phút
- * không có tín hiệu thì coi là "Mất kết nối" (cùng quy tắc với màn Giám sát bàn chấm).
+ * không có tín hiệu thì coi là "Mất kết nối" (cùng quy tắc với màn Giám sát bàn chấm) và đồng bộ về BANCHAM.
  */
 export function trangThaiBanCuaDot(db: Db, soKH: string, nowMs = Date.now()) {
   const thamGia = banCuaDot(db, soKH);
@@ -207,6 +211,7 @@ export function trangThaiBanCuaDot(db: Db, soKH: string, nowMs = Date.now()) {
       const moc = b.TinHieuCuoi ?? b.LanDongBoCuoi;
       const ms = moc ? parseThoiDiem(moc) : null;
       const matKetNoi = b.TrangThai === "Trực tuyến" && ms !== null && nowMs - ms > 3 * 60_000;
+      if (matKetNoi) dongBoBanMatKetNoi(db, b.MaBan);
       return { ...b, TrangThai: matKetNoi ? "Mất kết nối" : b.TrangThai, MocTinHieu: moc };
     });
 }

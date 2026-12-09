@@ -60,28 +60,28 @@ function chayKB1(db: Db, hvs: string[]): KetQuaKB {
   const soKH = "KH_BM1";
   taoKeHoachPhu(db, soKH, 101);
   const insPC = db.prepare(
-    `INSERT INTO PHIEUCHAM (SoPhieu, SoKH, MaHV, LanKT, MaCB, MaBai, NgayCham, TrangThai, MaBan, DaDongBo)
-     VALUES (?,?,?,1,'CB101','BAI01','2026-12-07','Chưa xác nhận','BAN01',1)`,
+    `INSERT INTO PHIEUCHAM (SoPhieu, SoKH, MaHV, LanKT, MaCB, MaBai, MaDe, NgayCham, TrangThai, MaBan, DaDongBo)
+     VALUES (?,?,?,1,'CB101','BAI01','DE06','2026-12-07','Chưa xác nhận','BAN01',1)`,
   );
   const insCT = db.prepare("INSERT INTO CT_PHIEUCHAM (SoPhieu, MaDT, Diem, MaLoi) VALUES (?,?,?,NULL)");
-  const dts = ["DT01", "DT02", "DT03", "DT04", "DT05", "DT06", "DT07"];
+  const dts = ["DE06_1", "DE06_2", "DE06_3", "DE06_4"];
 
   const t0 = performance.now();
   for (let i = 0; i < 500; i++) {
     const sp = `BM1-${String(i + 1).padStart(4, "0")}`;
     insPC.run(sp, soKH, hvs[i]!);
     for (const dt of dts) {
-      insCT.run(sp, dt, 8);
+      insCT.run(sp, dt, 1);
     }
   }
   const ms = performance.now() - t0;
   const count = (db.prepare("SELECT COUNT(*) AS n FROM CT_PHIEUCHAM WHERE SoPhieu LIKE 'BM1-%'").get() as { n: number }).n;
   return {
     ma: "KB1",
-    moTa: "Nhập 500 phiếu x 7 ĐT từng dòng (4.000 tx lẻ)",
+    moTa: "Nhập 500 phiếu x 4 ý từng dòng (2.500 tx lẻ)",
     thoiGianMs: ms,
     chiSo: `${count + 500} dòng (${Math.round(((count + 500) / ms) * 1000)} dòng/s)`,
-    ketQua: count === 3500 ? "PASS" : "FAIL",
+    ketQua: count === 2000 ? "PASS" : "FAIL",
   };
 }
 
@@ -89,11 +89,11 @@ function chayKB2(db: Db, hvs: string[]): KetQuaKB {
   const soKH = "KH_BM2";
   taoKeHoachPhu(db, soKH, 102);
   const insPC = db.prepare(
-    `INSERT INTO PHIEUCHAM (SoPhieu, SoKH, MaHV, LanKT, MaCB, MaBai, NgayCham, TrangThai, MaBan, DaDongBo)
-     VALUES (?,?,?,1,'CB102','BAI01','2026-12-07','Chưa xác nhận','BAN02',1)`,
+    `INSERT INTO PHIEUCHAM (SoPhieu, SoKH, MaHV, LanKT, MaCB, MaBai, MaDe, NgayCham, TrangThai, MaBan, DaDongBo)
+     VALUES (?,?,?,1,'CB102','BAI01','DE06','2026-12-07','Chưa xác nhận','BAN02',1)`,
   );
   const insCT = db.prepare("INSERT INTO CT_PHIEUCHAM (SoPhieu, MaDT, Diem, MaLoi) VALUES (?,?,?,NULL)");
-  const dts = ["DT01", "DT02", "DT03", "DT04", "DT05", "DT06", "DT07"];
+  const dts = ["DE06_1", "DE06_2", "DE06_3", "DE06_4"];
 
   const t0 = performance.now();
   db.transaction(() => {
@@ -101,7 +101,7 @@ function chayKB2(db: Db, hvs: string[]): KetQuaKB {
       const sp = `BM2-${String(i + 1).padStart(4, "0")}`;
       insPC.run(sp, soKH, hvs[i]!);
       for (const dt of dts) {
-        insCT.run(sp, dt, 8.5);
+        insCT.run(sp, dt, 1);
       }
     }
   })();
@@ -109,10 +109,10 @@ function chayKB2(db: Db, hvs: string[]): KetQuaKB {
   const count = (db.prepare("SELECT COUNT(*) AS n FROM CT_PHIEUCHAM WHERE SoPhieu LIKE 'BM2-%'").get() as { n: number }).n;
   return {
     ma: "KB2",
-    moTa: "Nhập 500 phiếu x 7 ĐT trong 1 transaction lô",
+    moTa: "Nhập 500 phiếu x 4 ý trong 1 transaction lô",
     thoiGianMs: ms,
     chiSo: `${count + 500} dòng (${Math.round(((count + 500) / ms) * 1000)} dòng/s)`,
-    ketQua: count === 3500 ? "PASS" : "FAIL",
+    ketQua: count === 2000 ? "PASS" : "FAIL",
   };
 }
 
@@ -226,7 +226,7 @@ async function chayKB5VaTH3(db: Db, mcDir: string): Promise<KetQuaKB> {
       )
       .all(DOT_HIEN_TAI) as Array<{ MaHV: string }>;
 
-    const dts = ["DT01", "DT02", "DT03", "DT04", "DT05", "DT06", "DT07"];
+    const dts = ["DE06_1", "DE06_2", "DE06_3", "DE06_4"];
     const phieu = hvs.map((h, i) => {
       const imgBuf = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, i + 1, 0xff, 0xd9]);
       return {
@@ -234,10 +234,11 @@ async function chayKB5VaTH3(db: Db, mcDir: string): Promise<KetQuaKB> {
         maHV: h.MaHV,
         lanKT: 1,
         maCB: "CB101",
+        maDe: "DE06",
         maCBXacNhan: "CB201",
         thoiDiemXacNhan: `2026-12-07 11:00:${String(i).padStart(2, "0")}`,
         maKiemTra: `local-mkt-${i}`,
-        chiTiet: dts.map((maDT) => ({ maDT, diem: 8, maLoi: null })),
+        chiTiet: dts.map((maDT) => ({ maDT, diem: 1, maLoi: null })),
         minhChung: {
           tenTep: `kb5_${i + 1}.jpg`,
           maBamTep: sha256(imgBuf),

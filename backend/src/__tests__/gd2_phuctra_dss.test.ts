@@ -72,9 +72,17 @@ describe("PR-10 (HTTT_PHAM_VI=day-du): Phúc tra R1–R4 & cập nhật KETQUA q
             LIMIT 1`,
         )
         .get() as { SoKH: string; MaHV: string; SoPhieu: string; MaCB: string; HanPhucTra: string };
-      const ct1 = db
-        .prepare("SELECT Diem FROM CT_PHIEUCHAM WHERE SoPhieu = ? AND MaDT = 'DT01'")
-        .get(pc.SoPhieu) as { Diem: number };
+    const ct1 = {
+      ...(db
+        .prepare(
+          `SELECT ct.MaDT, ct.Diem, dt.DiemToiDa
+             FROM CT_PHIEUCHAM ct
+             JOIN DONGTAC dt ON dt.MaDT = ct.MaDT
+            WHERE ct.SoPhieu = ?
+            ORDER BY dt.ThuTu LIMIT 1`,
+        )
+        .get(pc.SoPhieu) as { MaDT: string; Diem: number; DiemToiDa: number }),
+    };
 
       const hv = await dangNhap(pc.MaHV, "12345678");
 
@@ -84,7 +92,7 @@ describe("PR-10 (HTTT_PHAM_VI=day-du): Phúc tra R1–R4 & cập nhật KETQUA q
       const quaHan = await hv.post("/api/phuc-tra/don").send({
         soKH: pc.SoKH,
         ngayNop: "2026-01-01",
-        chiTiet: [{ maDT: "DT01", lyDoDeNghi: "Đề nghị xem lại điểm" }],
+        chiTiet: [{ maDT: ct1.MaDT, lyDoDeNghi: "Đề nghị xem lại điểm" }],
       });
       expect(quaHan.status).toBe(201);
       expect(quaHan.body.trangThai).toBe("Không xem xét");
@@ -95,17 +103,17 @@ describe("PR-10 (HTTT_PHAM_VI=day-du): Phúc tra R1–R4 & cập nhật KETQUA q
       const hopLe = await hv.post("/api/phuc-tra/don").send({
         soKH: pc.SoKH,
         ngayNop: pc.HanPhucTra,
-        chiTiet: [{ maDT: "DT01", lyDoDeNghi: "Đề nghị chấm lại động tác 1" }],
+        chiTiet: [{ maDT: ct1.MaDT, lyDoDeNghi: "Đề nghị chấm lại mục 1" }],
       });
       expect(hopLe.status).toBe(201);
       expect(hopLe.body.trangThai).toBe("Chờ phúc tra");
       const soDon = hopLe.body.soDon as string;
 
-      // R4: Nộp lại cùng động tác DT01 trong cùng đợt -> Không xem xét
+      // R4: Nộp lại cùng mục trong cùng đợt -> Không xem xét
       const trungR4 = await hv.post("/api/phuc-tra/don").send({
         soKH: pc.SoKH,
         ngayNop: pc.HanPhucTra,
-        chiTiet: [{ maDT: "DT01", lyDoDeNghi: "Nộp lần 2" }],
+        chiTiet: [{ maDT: ct1.MaDT, lyDoDeNghi: "Nộp lần 2" }],
       });
       expect(trungR4.status).toBe(201);
       expect(trungR4.body.trangThai).toBe("Không xem xét");
@@ -125,11 +133,11 @@ describe("PR-10 (HTTT_PHAM_VI=day-du): Phúc tra R1–R4 & cập nhật KETQUA q
       const gkAgent = await dangNhap(gkLogin, "12345678");
       // Giám khảo khác (không được giao đơn này) không thấy và không chấm lại được.
       const gkLa = await dangNhap(gkLogin === "giamkhao01" ? "giamkhao03" : "giamkhao01", "12345678");
-      expect((await gkLa.post(`/api/phuc-tra/${soDon}/cham-lai`).send({ chiTiet: [{ maDT: "DT01", diemMoi: 5 }] })).status).toBe(403);
+      expect((await gkLa.post(`/api/phuc-tra/${soDon}/cham-lai`).send({ chiTiet: [{ maDT: ct1.MaDT, diemMoi: 0 }] })).status).toBe(403);
       expect(((await gkLa.get("/api/phuc-tra")).body.danhSach as Array<{ soDon: string }>).some((d) => d.soDon === soDon)).toBe(false);
-      const diemMoi = ct1.Diem >= 9 ? 6 : 10;
+      const diemMoi = ct1.Diem >= ct1.DiemToiDa * 0.5 ? 0 : ct1.DiemToiDa;
       const chamLai = await gkAgent.post(`/api/phuc-tra/${soDon}/cham-lai`).send({
-        chiTiet: [{ maDT: "DT01", diemMoi }],
+        chiTiet: [{ maDT: ct1.MaDT, diemMoi }],
       });
       expect(chamLai.status).toBe(200);
       expect(chamLai.body.ketLuan).toBe("Điều chỉnh");
@@ -186,7 +194,7 @@ describe("PR-12 (HTTT_PHAM_VI=day-du): Báo cáo MB08/MB09, DSS QD1–QD6 & ISR-
       // DSS tổng hợp (QD1–QD6 + ISR-I PHANTICH_TONGHOP)
       const dss = await troLy.get("/api/dss/tong-hop?soKH=KH2601");
       expect(dss.status).toBe(200);
-      expect(dss.body.phanTichDongTac).toHaveLength(7);
+      expect(dss.body.phanTichDongTac).toHaveLength(40);
       expect(dss.body.qd.qd1).toHaveLength(6);
       expect(Array.isArray(dss.body.qd.qd6)).toBe(true);
 

@@ -185,14 +185,28 @@ describe("Phúc tra hai đơn cho hai động tác", () => {
         )
         .get() as { SoKH: string; MaHV: string; SoPhieu: string; MaCB: string };
       db.prepare("UPDATE KEHOACH SET HanPhucTra = '2099-12-31' WHERE SoKH = ?").run(pc.SoKH);
-      const goc = new Map((db.prepare("SELECT MaDT, Diem FROM CT_PHIEUCHAM WHERE SoPhieu = ?").all(pc.SoPhieu) as Array<{ MaDT: string; Diem: number }>).map((r) => [r.MaDT, r.Diem]));
-      const moi1 = goc.get("DT01")! >= 9 ? 5 : 10;
-      const moi2 = goc.get("DT02")! >= 9 ? 5 : 10;
+      const ctRows = db
+        .prepare(
+          `SELECT ct.MaDT, ct.Diem, dt.DiemToiDa
+             FROM CT_PHIEUCHAM ct
+             JOIN DONGTAC dt ON dt.MaDT = ct.MaDT
+            WHERE ct.SoPhieu = ?
+            ORDER BY dt.ThuTu`,
+        )
+        .all(pc.SoPhieu) as Array<{ MaDT: string; Diem: number; DiemToiDa: number }>;
+      const goc = new Map(ctRows.map((r) => [r.MaDT, r.Diem]));
+      const m1 = ctRows[0]!;
+      const m2 = ctRows[1]!;
+      const moi1 = m1.Diem >= m1.DiemToiDa * 0.5 ? 0 : m1.DiemToiDa;
+      const moi2 = m2.Diem >= m2.DiemToiDa * 0.5 ? 0 : m2.DiemToiDa;
 
       const hv = await dangNhap(pc.MaHV, "12345678");
       const tl = await dangNhap("troly", "12345678");
       const gk = await dangNhap("giamkhao02", "12345678");
-      for (const [maDT, diemMoi] of [["DT01", moi1], ["DT02", moi2]] as const) {
+      for (const [maDT, diemMoi] of [
+        [m1.MaDT, moi1],
+        [m2.MaDT, moi2],
+      ] as const) {
         const d = await hv.post("/api/phuc-tra/don").send({ soKH: pc.SoKH, chiTiet: [{ maDT, lyDoDeNghi: "Đề nghị chấm lại" }] });
         expect(d.body.trangThai).toBe("Chờ phúc tra");
         expect((await tl.post(`/api/phuc-tra/${d.body.soDon}/phan-cong`).send({ maCBPhucTra: "CB102" })).status).toBe(200);
@@ -200,9 +214,14 @@ describe("Phúc tra hai đơn cho hai động tác", () => {
         expect(c.status).toBe(200);
       }
       const sau = new Map(goc);
-      sau.set("DT01", moi1);
-      sau.set("DT02", moi2);
-      const tb = Math.round(([...sau.values()].reduce((a, b) => a + b, 0) / sau.size) * 100) / 100;
+      sau.set(m1.MaDT, moi1);
+      sau.set(m2.MaDT, moi2);
+      const tongMax = ctRows.reduce((s, c) => s + c.DiemToiDa, 0);
+      const tongSau = [...sau.values()].reduce((a, b) => a + b, 0);
+      const tb =
+        tongMax > 0 && tongMax <= 10.01
+          ? Math.round(tongSau * 100) / 100
+          : Math.round((tongSau / sau.size) * 100) / 100;
       const kq = db.prepare("SELECT DiemTB FROM KETQUA WHERE SoKH = ? AND MaHV = ?").get(pc.SoKH, pc.MaHV) as { DiemTB: number };
       expect(kq.DiemTB).toBe(tb);
     } finally {
@@ -216,7 +235,7 @@ describe("Phúc tra hai đơn cho hai động tác", () => {
       const kq = db.prepare("SELECT SoKH, MaHV FROM KETQUA WHERE TrangThaiDuyet = 'Đã duyệt' ORDER BY MaHV DESC LIMIT 1 OFFSET 3").get() as { SoKH: string; MaHV: string };
       db.prepare("UPDATE KEHOACH SET HanPhucTra = '2026-05-26' WHERE SoKH = ?").run(kq.SoKH);
       const hv = await dangNhap(kq.MaHV, "12345678");
-      const r = await hv.post("/api/phuc-tra/don").send({ soKH: kq.SoKH, ngayNop: "2026-05-20", chiTiet: [{ maDT: "DT03", lyDoDeNghi: "x" }] });
+      const r = await hv.post("/api/phuc-tra/don").send({ soKH: kq.SoKH, ngayNop: "2026-05-20", chiTiet: [{ maDT: "DE01_3", lyDoDeNghi: "x" }] });
       expect(r.body.trangThai).toBe("Không xem xét");
     } finally {
       delete process.env.HTTT_PHAM_VI;
