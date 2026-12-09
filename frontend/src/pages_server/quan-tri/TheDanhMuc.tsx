@@ -21,7 +21,7 @@ const DS_LOAI: Array<{ ma: LoaiDM; ten: string; khoa: string }> = [
 type ThamChieu = {
   dmNganh: Array<{ ma: string; ten: string }>;
   dmCapBac: Array<{ ma: string; ten: string }>;
-  donVi: Array<{ ma: string; ten: string; capDV: string }>;
+  donVi: Array<{ ma: string; ten: string; capDV: string; maDVCapTren: string | null }>;
   baiKiemTra: Array<{ ma: string; ten: string }>;
   dongTac: Array<{ ma: string; ten: string }>;
 };
@@ -34,7 +34,8 @@ export function TheDanhMuc() {
 
   const [loai, setLoai] = useState<LoaiDM>("hoc-vien");
   const [tuKhoa, setTuKhoa] = useState("");
-  const [locDV, setLocDV] = useState("");
+  const [locDaiDoi, setLocDaiDoi] = useState("");
+  const [locLop, setLocLop] = useState("");
   const [dong, setDong] = useState<Dong[]>([]);
   const [tc, setTc] = useState<ThamChieu>({ dmNganh: [], dmCapBac: [], donVi: [], baiKiemTra: [], dongTac: [] });
   const [dangTai, setDangTai] = useState(false);
@@ -58,7 +59,10 @@ export function TheDanhMuc() {
     try {
       const params = new URLSearchParams();
       if (tuKhoa.trim()) params.set("q", tuKhoa.trim());
-      if (loai === "hoc-vien" && locDV) params.set("maDV", locDV);
+      if (loai === "hoc-vien") {
+        if (locLop) params.set("maDV", locLop);
+        else if (locDaiDoi) params.set("maDV", locDaiDoi);
+      }
       const qs = params.toString() ? `?${params.toString()}` : "";
       const res = await api<{ danhSach: Dong[] }>(`/danh-muc/${loai}${qs}`);
       setDong(res.danhSach);
@@ -67,7 +71,12 @@ export function TheDanhMuc() {
     } finally {
       setDangTai(false);
     }
-  }, [loai, tuKhoa, locDV]);
+  }, [loai, tuKhoa, locDaiDoi, locLop]);
+
+  const dsDaiDoi = tc.donVi.filter((d) => d.capDV === "Đại đội");
+  const dsLop = tc.donVi.filter(
+    (d) => d.capDV === "Lớp" && (!locDaiDoi || d.maDVCapTren === locDaiDoi),
+  );
 
   useEffect(() => {
     void taiDuLieu();
@@ -230,7 +239,8 @@ export function TheDanhMuc() {
               onChange={(e) => {
                 setLoai(e.target.value as LoaiDM);
                 setTuKhoa("");
-                setLocDV("");
+                setLocDaiDoi("");
+                setLocLop("");
               }}
               className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800"
             >
@@ -249,19 +259,37 @@ export function TheDanhMuc() {
             />
 
             {loai === "hoc-vien" && (
-              <select
-                aria-label="Lọc theo đơn vị"
-                value={locDV}
-                onChange={(e) => setLocDV(e.target.value)}
-                className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
-              >
-                <option value="">Tất cả đơn vị</option>
-                {tc.donVi.map((d) => (
-                  <option key={d.ma} value={d.ma}>
-                    {d.ten}
-                  </option>
-                ))}
-              </select>
+              <>
+                <select
+                  aria-label="Lọc theo đại đội"
+                  value={locDaiDoi}
+                  onChange={(e) => {
+                    setLocDaiDoi(e.target.value);
+                    setLocLop("");
+                  }}
+                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="">Tất cả đại đội</option>
+                  {dsDaiDoi.map((d) => (
+                    <option key={d.ma} value={d.ma}>
+                      {d.ten}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Lọc theo lớp"
+                  value={locLop}
+                  onChange={(e) => setLocLop(e.target.value)}
+                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="">Tất cả lớp</option>
+                  {dsLop.map((d) => (
+                    <option key={d.ma} value={d.ma}>
+                      {d.ten}
+                    </option>
+                  ))}
+                </select>
+              </>
             )}
           </div>
 
