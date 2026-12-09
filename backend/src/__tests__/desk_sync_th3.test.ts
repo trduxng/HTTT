@@ -161,6 +161,70 @@ describe("Desk PWA & Sync & TH3 (PR-03, PR-05)", () => {
     expect(maBam).toBe(sha256(canonicalJson(khongBam)));
   });
 
+  it("Gói mỗi bàn chỉ chứa học viên các đại đội có lịch kiểm tra tại bãi của bàn; có xem trước phân chia", async () => {
+    const cookieTL = await dangNhap("troly", "12345678");
+    // Lịch mẫu: c1, c4, c6 kiểm tra ở BAI01; c2, c3, c5 ở BAI02
+    const insLich = db.prepare("INSERT OR REPLACE INTO LICHKIEMTRA (SoKH, MaDV, NgayKT, Buoi, MaBai) VALUES (?,?,?,?,?)");
+    for (const [dv, bai] of [["c1", "BAI01"], ["c2", "BAI02"], ["c3", "BAI02"], ["c4", "BAI01"], ["c5", "BAI02"], ["c6", "BAI01"]]) {
+      insLich.run(DOT_HIEN_TAI, dv, "2026-12-07", "Sáng", bai);
+    }
+    const lich = db.prepare("SELECT MaDV, MaBai FROM LICHKIEMTRA WHERE SoKH = ?").all(DOT_HIEN_TAI) as Array<{ MaDV: string; MaBai: string }>;
+    expect(lich.length).toBe(6);
+
+    const preview = await request(app).get(`/api/desk/package-preview?soKH=${DOT_HIEN_TAI}`).set("Cookie", cookieTL);
+    expect(preview.status).toBe(200);
+    expect(preview.body.coLich).toBe(true);
+    const tongDuKiemTra = (
+      db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM CT_DSDUKIEMTRA ct JOIN DSDUKIEMTRA ds ON ds.SoDS = ct.SoDS
+            WHERE ds.SoKH = ? AND ct.TrangThai = 'Dự kiểm tra'`,
+        )
+        .get(DOT_HIEN_TAI) as { n: number }
+    ).n;
+
+    const daiDoiCuaHV = db.prepare(
+      "SELECT CASE WHEN d.CapDV = 'Lớp' THEN d.MaDVCapTren ELSE h.MaDV END AS dd FROM HOCVIEN h JOIN DONVI d ON d.MaDV = h.MaDV WHERE h.MaHV = ?",
+    );
+    const maHVTheoBai = new Map<string, Set<string>>();
+    for (const b of preview.body.ban as Array<{ maBan: string; maBai: string; soHocVien: number; daiDoi: Array<{ maDV: string }> }>) {
+      const goi = await request(app).get(`/api/desk/package/${b.maBan}?soKH=${DOT_HIEN_TAI}`).set("Cookie", cookieTL);
+      expect(goi.status).toBe(200);
+      expect(goi.body.maBai).toBe(b.maBai);
+      const hvs = goi.body.hocVien as Array<{ maHV: string }>;
+      expect(hvs.length).toBe(b.soHocVien);
+      const ddCuaBai = new Set(lich.filter((l) => l.MaBai === b.maBai).map((l) => l.MaDV));
+      expect(new Set(b.daiDoi.map((d) => d.maDV))).toEqual(ddCuaBai);
+      for (const hv of hvs) {
+        expect(ddCuaBai.has((daiDoiCuaHV.get(hv.maHV) as { dd: string }).dd)).toBe(true);
+      }
+      const tap = maHVTheoBai.get(b.maBai) ?? new Set<string>();
+      hvs.forEach((h) => tap.add(h.maHV));
+      maHVTheoBai.set(b.maBai, tap);
+    }
+    // Hai bãi chia hết học viên, không bỏ sót, không trùng giữa hai bãi
+    const tong = [...maHVTheoBai.values()].reduce((a, t) => a + t.size, 0);
+    expect(tong).toBe(tongDuKiemTra);
+    expect(maHVTheoBai.size).toBeGreaterThanOrEqual(2);
+  });
+
+  it("Đợt chưa có lịch kiểm tra: gói mỗi bàn vẫn có toàn bộ học viên dự kiểm tra", async () => {
+    const cookieTL = await dangNhap("troly", "12345678");
+    const lichCu = db.prepare("SELECT * FROM LICHKIEMTRA WHERE SoKH = ?").all(DOT_HIEN_TAI) as Array<Record<string, unknown>>;
+    db.prepare("DELETE FROM LICHKIEMTRA WHERE SoKH = ?").run(DOT_HIEN_TAI);
+    try {
+      const preview = await request(app).get(`/api/desk/package-preview?soKH=${DOT_HIEN_TAI}`).set("Cookie", cookieTL);
+      expect(preview.body.coLich).toBe(false);
+      const soHV = (preview.body.ban as Array<{ soHocVien: number }>).map((b) => b.soHocVien);
+      expect(new Set(soHV).size).toBe(1);
+      const goi = await request(app).get(`/api/desk/package/BAN03?soKH=${DOT_HIEN_TAI}`).set("Cookie", cookieTL);
+      expect((goi.body.hocVien as unknown[]).length).toBe(soHV[0]);
+    } finally {
+      const ins = db.prepare("INSERT INTO LICHKIEMTRA (SoKH, MaDV, NgayKT, Buoi, MaBai) VALUES (?,?,?,?,?)");
+      for (const l of lichCu) ins.run(l.SoKH, l.MaDV, l.NgayKT, l.Buoi, l.MaBai);
+    }
+  });
+
   it("POST /api/sync/batch: đồng bộ thành công, idempotent gửi lặp, xung đột 2 bàn và TH3 tráo byte ảnh -> 409", async () => {
     const cookieTL = await dangNhap("troly", "12345678");
 

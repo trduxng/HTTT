@@ -13,6 +13,7 @@ import { getDb, type Db } from "../../core/db.js";
 import { duLieuSai, khongCoQuyen, khongTimThay } from "../../core/errors.js";
 import { layKhoaKy } from "../chu_ky.js";
 import { canonicalJson } from "../canonical.js";
+import { hocVienCuaBan, phanChiaCacBan } from "./phan_ban.js";
 
 type TrangThaiDanhSach = "Chưa gửi" | "Chờ đối chiếu" | "Sai lệch" | "Trả lại" | "Đã chốt";
 
@@ -458,6 +459,18 @@ export function m04ScoringRouter(): Router {
     }
   });
 
+  /** Xem trước cách chia học viên cho từng bàn chấm của đợt (hộp thoại Xuất gói). */
+  r.get("/desk/package-preview", requireAuth, requireQuyen("DANHSACH.CHOT"), (req, res, next) => {
+    try {
+      const db = getDb();
+      const soKHParam = typeof req.query.soKH === "string" && req.query.soKH.trim() ? req.query.soKH.trim() : undefined;
+      const keHoach = layDotMacDinh(db, soKHParam);
+      res.json({ soKH: keHoach.SoKH, ...phanChiaCacBan(db, keHoach.SoKH) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   /**
    * Xuất gói danh mục cho bàn chấm đúng 100% contracts/goi-danh-muc.schema.json.
    * TUYỆT ĐỐI KHÔNG chứa ngày sinh hoặc NgaySinhMaHoa của học viên.
@@ -557,22 +570,14 @@ export function m04ScoringRouter(): Router {
         .prepare("SELECT MaLoi, MaDT, TenLoi FROM LOIDONGTAC ORDER BY MaLoi ASC")
         .all() as Array<{ MaLoi: string; MaDT: string; TenLoi: string }>;
 
-      const hocVienRows = db
-        .prepare(
-          `SELECT h.MaHV, h.HoDem, h.Ten, h.MaDV
-             FROM CT_DSDUKIEMTRA ct
-             JOIN DSDUKIEMTRA ds ON ds.SoDS = ct.SoDS
-             JOIN HOCVIEN h ON h.MaHV = ct.MaHV
-            WHERE ds.SoKH = ? AND ct.TrangThai = 'Dự kiểm tra'
-            ORDER BY h.MaHV ASC`,
-        )
-        .all(keHoach.SoKH) as Array<{ MaHV: string; HoDem: string; Ten: string; MaDV: string }>;
+      // Chỉ học viên của các đại đội kiểm tra tại bãi đặt bàn này (theo lịch kiểm tra của đợt).
+      const { phanChia, hocVien: hocVienRows } = hocVienCuaBan(db, keHoach.SoKH, ban.MaBan);
 
       const payloadKhongMaBam = {
         phienBan: "1.0",
         soKH: keHoach.SoKH,
         maBan: ban.MaBan,
-        maBai: ban.MaBai,
+        maBai: phanChia.maBai,
         giamKhao: giamKhaoRows.map((g) => ({
           maCB: g.MaCB,
           hoTen: `${g.HoDem} ${g.Ten}`,
