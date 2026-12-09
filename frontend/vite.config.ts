@@ -3,7 +3,9 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
-// Mọi tài nguyên đóng gói cục bộ, không CDN. Khi dev, /api chuyển tới máy chủ tiểu đoàn (cổng 3000).
+// Mọi tài nguyên đóng gói cục bộ, không CDN. Khi dev hoặc preview (cổng 4173), /api chuyển tới máy chủ tiểu đoàn.
+const apiTarget = process.env.HTTT_MAY_CHU || "http://localhost:3000";
+
 export default defineConfig({
   plugins: [
     react(),
@@ -46,11 +48,11 @@ export default defineConfig({
   ],
   server: {
     port: 5173,
-    proxy: { "/api": { target: "http://localhost:3000" } },
+    proxy: { "/api": { target: apiTarget } },
   },
   preview: {
     port: 4173,
-    proxy: { "/api": { target: "http://localhost:3000" } },
+    proxy: { "/api": { target: apiTarget } },
   },
   test: {
     environment: "jsdom",

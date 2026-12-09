@@ -321,7 +321,7 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
                 onClick={() => setMaHVChon(hv.maHV)}
                 className={`w-full rounded-lg border-2 p-3 text-left transition-colors ${
                   chon
-                    ? "border-blue-800 bg-blue-50 text-slate-950"
+                    ? "border-[#0B5D38] bg-emerald-50 text-slate-950"
                     : "border-slate-200 bg-white text-slate-900 hover:border-slate-400"
                 }`}
               >
@@ -369,7 +369,7 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
                 type="button"
                 onClick={() => setLanKT(1)}
                 className={`min-h-[40px] rounded-md px-3 text-sm font-bold ${
-                  lanKT === 1 ? "bg-blue-800 text-white" : "border border-slate-400 bg-white text-slate-900"
+                  lanKT === 1 ? "bg-[#0B5D38] text-white" : "border border-slate-400 bg-white text-slate-900"
                 }`}
               >
                 Chính thức (Lần 1)
@@ -402,13 +402,13 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
                 <div>
                   <div className="text-2xl font-bold text-slate-950">{hvHienTai.hoTenChe}</div>
                   <div className="mt-1 flex flex-wrap items-center gap-3 text-lg font-semibold text-slate-900">
-                    <span className="font-mono text-blue-900">{hvHienTai.maHV}</span>
+                    <span className="font-mono text-[#084429]">{hvHienTai.maHV}</span>
                     <span>·</span>
                     <span>Đơn vị: {hvHienTai.maDV}</span>
                     {diemTB !== null && (
                       <>
                         <span>·</span>
-                        <span className="rounded-md bg-blue-100 px-2.5 py-0.5 text-blue-950">
+                        <span className="rounded-md bg-emerald-100 px-2.5 py-0.5 text-emerald-950">
                           ĐTB tạm tính: {diemTB}
                         </span>
                       </>
@@ -478,8 +478,8 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
                             onClick={() => datDiem(dt.maDT, v, dt.diemToiDa)}
                             className={`min-h-[48px] min-w-[48px] rounded-lg border-2 text-lg font-bold transition-colors ${
                               chon
-                                ? "border-blue-900 bg-blue-800 text-white"
-                                : "border-slate-400 bg-white text-slate-950 hover:bg-slate-100"
+                                ? "border-[#072B1C] bg-[#0B5D38] text-white shadow-sm"
+                                : "border-slate-400 bg-white text-slate-950 hover:bg-emerald-50"
                             } disabled:opacity-60`}
                           >
                             {v}
@@ -588,7 +588,7 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
                 type="button"
                 disabled={daKhoa || dangLuu || thieuDieuKienLuu}
                 onClick={() => void luuPhieu()}
-                className="min-h-[52px] rounded-lg bg-blue-800 px-8 text-lg font-bold text-white hover:bg-blue-900 disabled:bg-slate-400"
+                className="min-h-[52px] rounded-lg bg-[#0B5D38] px-8 text-lg font-bold text-white shadow-sm hover:bg-[#084429] disabled:bg-slate-400"
               >
                 {dangLuu ? "Đang lưu..." : "Lưu phiếu"}
               </button>
@@ -627,7 +627,7 @@ export default function Bc1ChamDiem({ goi, giamKhao, phieuList, onCapNhat }: Pro
               <button
                 type="button"
                 onClick={() => void luuVangCoLyDo()}
-                className="min-h-[48px] rounded-lg bg-blue-800 px-5 text-base font-bold text-white"
+                className="min-h-[48px] rounded-lg bg-[#0B5D38] px-5 text-base font-bold text-white hover:bg-[#084429]"
               >
                 Lưu vắng
               </button>

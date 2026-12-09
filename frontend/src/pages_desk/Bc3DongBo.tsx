@@ -189,7 +189,7 @@ export default function Bc3DongBo({ goi, online, phieuList, onCapNhat }: Props) 
           type="button"
           disabled={dangGui || phieuChoGui.length === 0}
           onClick={() => void guiLoNgay()}
-          className="min-h-[52px] rounded-lg bg-blue-800 px-8 text-lg font-bold text-white hover:bg-blue-900 disabled:bg-slate-400"
+          className="min-h-[52px] rounded-lg bg-[#0B5D38] px-8 text-lg font-bold text-white shadow-sm hover:bg-[#084429] disabled:bg-slate-400"
         >
           {dangGui ? "Đang gửi lô..." : `Gửi lô ngay (${phieuChoGui.length})`}
         </button>

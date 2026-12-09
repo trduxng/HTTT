@@ -206,7 +206,7 @@ export default function Bc2XacNhan({ goi, toTruong, phieuList, onCapNhat }: Prop
             type="button"
             disabled={chonSet.size === 0 || dangXuLy}
             onClick={() => void xacNhanDaChon()}
-            className="min-h-[48px] rounded-lg bg-blue-800 px-6 text-base font-bold text-white hover:bg-blue-900 disabled:bg-slate-400"
+            className="min-h-[48px] rounded-lg bg-[#0B5D38] px-6 text-base font-bold text-white shadow-sm hover:bg-[#084429] disabled:bg-slate-400"
           >
             {dangXuLy ? "Đang xác nhận..." : `Xác nhận các phiếu đã chọn (${chonSet.size})`}
           </button>
@@ -247,7 +247,7 @@ export default function Bc2XacNhan({ goi, toTruong, phieuList, onCapNhat }: Prop
                       key={item.phieu.SoPhieu}
                       onClick={() => setSoPhieuXem(item.phieu.SoPhieu)}
                       className={`cursor-pointer border-b border-slate-200 ${
-                        dangXem ? "bg-blue-50" : "hover:bg-slate-50"
+                        dangXem ? "bg-emerald-50" : "hover:bg-slate-50"
                       }`}
                     >
                       <td className="px-2 py-3" onClick={(e) => e.stopPropagation()}>
@@ -265,7 +265,7 @@ export default function Bc2XacNhan({ goi, toTruong, phieuList, onCapNhat }: Prop
                           {item.phieu.MaHV} · GK: {item.phieu.MaCB}
                         </div>
                       </td>
-                      <td className="px-2 py-3 font-bold tabular-nums text-blue-900">{item.diemTB}</td>
+                      <td className="px-2 py-3 font-bold tabular-nums text-[#084429]">{item.diemTB}</td>
                       <td className="px-2 py-3">
                         {hopLe ? (
                           <span className="inline-block rounded-full bg-green-100 px-3 py-1 text-sm font-bold text-green-900">
@@ -342,7 +342,7 @@ export default function Bc2XacNhan({ goi, toTruong, phieuList, onCapNhat }: Prop
                               <span className="ml-1 text-sm text-amber-900">({loiMap.get(ct.MaLoi) ?? ct.MaLoi})</span>
                             )}
                           </span>
-                          <span className="font-bold tabular-nums text-blue-900">{ct ? ct.Diem : "Thiếu"}</span>
+                          <span className="font-bold tabular-nums text-[#084429]">{ct ? ct.Diem : "Thiếu"}</span>
                         </li>
                       );
                     })}
